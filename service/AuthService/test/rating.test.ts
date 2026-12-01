@@ -7,6 +7,12 @@
 //  - In the worked example, a Team A win should change the 650 to 658
 //  - A win should use S = 1: two equal players, the winner should gain 16
 //  - A loss should use S = 0: two equal players, the loser should lose 16
+//  - A draw should use S = 0.5: two equal players, neither rating should change (US-7-T-4)
+// Party MMR (US-7-T-4)
+//  - A party of a 1500 and a 100 should have an MMR of 1150 (average + half the gap to the highest)
+//  - A party of one should have its player's rating as its MMR
+//  - In a 2v2 where that party beats two 800s, each 800 should end at 796 (rated against 1150)
+//  - The party's own members should be rated against the other team's average (800)
 //  - A change of exactly +2.5 should round to +3 (half away from zero)
 //  - A change of exactly -2.5 should round to -3 (half away from zero)
 //  - A team's average should be the mean of its players' ratings
@@ -20,7 +26,7 @@
 //  - A rating of 1999 should be Platinum III
 //  - A rating of 2000 should be Diamond
 import { describe, expect, it } from 'vitest';
-import { expectedScore, leagueFor, newRating, rateMatch, roundHalfAwayFromZero, teamAverage } from '../src/utils/rating';
+import { expectedScore, leagueFor, newRating, partyMmr, rateMatch, roundHalfAwayFromZero, teamAverage } from '../src/utils/rating';
 
 // The worked example from the task file: Team A is 50/350/650 (average 350),
 // Team B is three 450s (average 450), and Team A wins.
@@ -36,7 +42,7 @@ const newRatingOf = (changes: { userId: string; newRating: number }[], userId: s
 	changes.find((change) => change.userId === userId)?.newRating;
 
 // Two players rated 500 in a 1v1: each expects 0.5, so the outcome alone sets the change.
-const evenMatch = (winner: 'a' | 'b') => rateMatch([
+const evenMatch = (winner: 'a' | 'b' | null) => rateMatch([
 	{ userId: 'a', team: 'a', rating: 500 },
 	{ userId: 'b', team: 'b', rating: 500 },
 ], winner);
@@ -67,6 +73,10 @@ describe('US-7-T-1 rating maths', () => {
 		expect(newRatingOf(evenMatch('a'), 'b')).toBe(484);
 	});
 
+	it('leaves both ratings alone after an even draw (S = 0.5)', () => {
+		expect(evenMatch(null).map((change) => change.newRating)).toEqual([500, 500]);
+	});
+
 	it('US-7-T-1 rounds +2.5 up to +3', () => {
 		expect(roundHalfAwayFromZero(2.5)).toBe(3);
 	});
@@ -95,5 +105,33 @@ describe('US-7-T-1 leagues', () => {
 		[2000, 'Diamond'],
 	])('US-7-T-1 puts a rating of %i in %s', (rating, league) => {
 		expect(leagueFor(rating)).toBe(league);
+	});
+});
+
+// US-7-T-4: a party counts at its aggregate MMR in its team's rating.
+describe('party MMR', () => {
+	// A party of a 1500 and a 100 (team a) beats two 800s (team b).
+	const partyWin = () => rateMatch([
+		{ userId: 'high', team: 'a', rating: 1500, partyId: 'party-1' },
+		{ userId: 'low', team: 'a', rating: 100, partyId: 'party-1' },
+		{ userId: 'rival-1', team: 'b', rating: 800 },
+		{ userId: 'rival-2', team: 'b', rating: 800 },
+	], 'a');
+
+	it('is the average plus half the gap to the highest member', () => {
+		expect(partyMmr([1500, 100])).toBe(1150);
+	});
+
+	it('is the player\'s rating for a party of one', () => {
+		expect(partyMmr([700])).toBe(700);
+	});
+
+	it('rates the other team against the party\'s aggregate MMR', () => {
+		expect(newRatingOf(partyWin(), 'rival-1')).toBe(796);
+	});
+
+	it('rates the party\'s own members against the other team\'s average', () => {
+		// The 100 expected about 0.017 against 800, so winning gains 31.
+		expect(newRatingOf(partyWin(), 'low')).toBe(131);
 	});
 });

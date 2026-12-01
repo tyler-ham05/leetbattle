@@ -15,8 +15,8 @@ import { fakeUser } from './helpers';
 const goldUser = {
 	...fakeUser,
 	rating: 684, league: 'Gold I', leagueMin: 600, nextLeague: { name: 'Gold II', at: 700 } as { name: string; at: number } | null,
-	// 44 matches: there are no draws, so wins and losses make up all of them.
-	wins: 24, losses: 20,
+	// 44 matches: 24 wins, 17 losses and 3 draws.
+	wins: 24, losses: 17, draws: 3,
 	icon: 'katana', description: 'Night-owl Python main.', picture: null as string | null,
 };
 
@@ -138,6 +138,12 @@ describe('US-7-T-5 the own profile page (AC7)', () => {
 	it('US-7-T-5 gives screen readers the rating as text', () => {
 		openOwn();
 		expect(screen.getByText('Rating 684')).toBeTruthy();
+	});
+
+	// US-7-T-4: draws are back on the card's record.
+	it('shows the player\'s draws on the card', () => {
+		openOwn();
+		expect(screen.getAllByText('Draws').length).toBeGreaterThan(0);
 	});
 
 	it('US-7-T-5 rounds the win rate (24 of 44 matches is 55%)', () => {

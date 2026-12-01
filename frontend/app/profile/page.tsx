@@ -6,8 +6,7 @@ import { AuthAPIService } from '../login/controller';
 import type { User } from '../login/controller';
 import ProfileView, { ProfileScreen } from './components/profile-view';
 import type { ProfileEditor } from './components/profile-view';
-import DemoPanel, { playDemo } from './components/demo-panel';
-import type { DemoChange } from './components/demo-panel';
+import DemoPanel from './components/demo-panel';
 
 // US-7-T-5: the signed-in player's own profile, from GET /me. Every change
 // goes to AuthService with the player's own token, and the page then shows
@@ -19,8 +18,6 @@ function OwnProfile() {
 	const [saved, setSaved] = useState<{ over: User | null; user: User } | null>(null);
 	const userRef = useRef(user);
 	userRef.current = user;
-	// Dev only: what the demo panel's pretend matches changed, shown on top.
-	const [demo, setDemo] = useState<DemoChange | null>(null);
 
 	// The signed-in user is loaded once when the app opens, so a match played
 	// since then wouldn't show; reload GET /me whenever the page opens.
@@ -28,7 +25,7 @@ function OwnProfile() {
 		void refresh();
 	}, [refresh]);
 
-	const edit = useMemo<ProfileEditor>(() => {
+	const { edit, playDemo } = useMemo<{ edit: ProfileEditor; playDemo: (_won: boolean) => Promise<boolean> }>(() => {
 		const api = new AuthAPIService();
 		// Runs one change; true when AuthService saved it.
 		const save = async (change: () => Promise<User>) => {
@@ -44,20 +41,24 @@ function OwnProfile() {
 			}
 		};
 		return {
-			icon: (icon) => save(() => api.updateProfile({ icon })),
-			description: (description) => save(() => api.updateProfile({ description })),
-			picture: (image) => save(() => api.setPicture(image)),
-			removePicture: () => save(() => api.removePicture()),
+			edit: {
+				icon: (icon) => save(() => api.updateProfile({ icon })),
+				description: (description) => save(() => api.updateProfile({ description })),
+				picture: (image) => save(() => api.setPicture(image)),
+				removePicture: () => save(() => api.removePicture()),
+			},
+			// Dev only: a demo match saved to the account, like any other change.
+			playDemo: (won: boolean) => save(() => api.demoMatch(won)),
 		};
 	}, [refresh]);
 
 	const base = saved && saved.over === user ? saved.user : user;
 	if (!base) return null;
-	const profile = { ...base, ...demo };
+	const profile = base;
 	return (
 		<>
 			{/* Read at render time: `next build` makes this false, and tests set it with vi.stubEnv. */}
-			{process.env.NODE_ENV === 'development' && <DemoPanel onPlay={(won) => setDemo(playDemo(profile, won))} />}
+			{process.env.NODE_ENV === 'development' && <DemoPanel onPlay={playDemo} />}
 			<ProfileView profile={profile} edit={edit} />
 		</>
 	);

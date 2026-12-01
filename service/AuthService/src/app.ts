@@ -16,6 +16,7 @@ import {
 	setPicture,
 	removePicture,
 	getUser,
+	demoMatch,
 } from './service';
 
 const app = express();
@@ -48,6 +49,8 @@ app.patch('/account', requireAuth, updateAccount);
 app.put('/account/picture', requireAuth, setPicture);
 app.delete('/account/picture', requireAuth, removePicture);
 app.get('/users/:id', requireAuth, getUser);
+// DEV ONLY (answers 404 unless DEV_TOOLS=true): a demo match that changes the real rating.
+app.post('/dev/demo-match', requireAuth, demoMatch);
 // US-7-T-1: GameService reports each finished match here (see requireInternalKey).
 app.post('/internal/match-results', requireInternalKey, reportMatchResult);
 
