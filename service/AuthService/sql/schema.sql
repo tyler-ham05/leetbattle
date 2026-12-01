@@ -29,12 +29,15 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ;
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower ON users (lower(email));
 
 -- US-7-T-1: each player's rating (everyone starts at 50, in Bronze I) and
--- their match record. There are no draws, so games_played = games_won + games_lost.
+-- their match record: games_played = games_won + games_lost + games_drawn.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS rating INT NOT NULL DEFAULT 50;
 -- A database that already has the column (with the earlier default of 100)
 -- starts new players at 50 too.
 ALTER TABLE users ALTER COLUMN rating SET DEFAULT 50;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS games_lost INT NOT NULL DEFAULT 0;
+-- US-7-T-4: draws came back, in their own column. AuthService also adds it at
+-- startup (src/prepare-db.ts) on a database this file never runs on again.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS games_drawn INT NOT NULL DEFAULT 0;
 
 -- US-7-T-5: the player's profile: a preset icon, a short description and an
 -- optional round picture (its bytes and type, checked by AuthService).
@@ -49,7 +52,7 @@ CREATE TABLE IF NOT EXISTS match_history (
   id            BIGSERIAL PRIMARY KEY,
   user_id       UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   game_id       TEXT NOT NULL,
-  result        TEXT NOT NULL CHECK (result IN ('W', 'L')),
+  result        TEXT NOT NULL CHECK (result IN ('W', 'L', 'D')),
   change        INT NOT NULL,
   rating_after  INT NOT NULL,
   team_size     INT NOT NULL,

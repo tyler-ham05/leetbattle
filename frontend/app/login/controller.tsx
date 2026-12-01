@@ -17,6 +17,8 @@ export interface User {
 	league?: string;
 	wins?: number;
 	losses?: number;
+	// US-7-T-4: draws came back.
+	draws?: number;
 	// US-7-T-5: the player card. `picture` is a data: URL, or null for the icon.
 	icon?: string;
 	description?: string;
@@ -32,7 +34,7 @@ export interface User {
 export interface RecentMatch {
 	// Rank emblems: the game it was, so the game screen can find its rating change.
 	gameId?: string;
-	result: 'W' | 'L';
+	result: 'W' | 'L' | 'D';
 	// The rating change from this match, and the rating after it.
 	change: number;
 	ratingAfter: number;
@@ -183,6 +185,12 @@ export class AuthAPIService {
 
 	public async removePicture(): Promise<User> {
 		return this.sendProfile('DELETE', '/account/picture');
+	}
+
+	// DEV ONLY: a demo match that changes the real rating, to test matchmaking.
+	// AuthService answers 404 unless it runs with DEV_TOOLS=true.
+	public async demoMatch(won: boolean): Promise<User> {
+		return this.sendProfile('POST', '/dev/demo-match', { won });
 	}
 
 	// A signed-in change to the caller's own profile, answered with `{ user }`.

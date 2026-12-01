@@ -70,6 +70,8 @@ export interface RatedPlayer {
 	userId: string;
 	team: TeamId;
 	rating: number;
+	// US-7-T-4: set for ladder party members (the same id across one party).
+	partyId?: string;
 }
 
 export interface RatingChange {
@@ -79,13 +81,30 @@ export interface RatingChange {
 	change: number;
 }
 
-// The actual score: 1 for a win, 0 for a loss (there are no draws).
-const scoreFor = (team: TeamId, winner: TeamId) => (team === winner ? 1 : 0);
+// The actual score: 1 for a win, 0.5 for a draw (no winner), 0 for a loss.
+const scoreFor = (team: TeamId, winner: TeamId | null) => (winner === null ? 0.5 : team === winner ? 1 : 0);
+
+// US-7-T-4: a party's MMR is its members' average plus half the gap to the
+// highest member, so a high-rated player can't carry a low-rated party into
+// easy matches (the same rule QueueService matches parties on).
+export function partyMmr(ratings: number[]): number {
+	const average = teamAverage(ratings);
+	return average + 0.5 * (Math.max(...ratings) - average);
+}
+
+// What a player counts as in their team's rating: their own rating, or their
+// party's MMR if they played in a party.
+function teamValue(player: RatedPlayer, players: RatedPlayer[]): number {
+	if (!player.partyId) return player.rating;
+	return partyMmr(players.filter((other) => other.partyId === player.partyId).map((other) => other.rating));
+}
 
 // Every player's change in one match. All of them are worked out from the
 // ratings before the match, so no player's new rating feeds into another's.
-export function rateMatch(players: RatedPlayer[], winner: TeamId): RatingChange[] {
-	const average = (team: TeamId) => teamAverage(players.filter((player) => player.team === team).map((player) => player.rating));
+// Each player is compared with the other team's rating: the average of its
+// players, where a party member counts at their party's MMR (US-7-T-4).
+export function rateMatch(players: RatedPlayer[], winner: TeamId | null): RatingChange[] {
+	const average = (team: TeamId) => teamAverage(players.filter((player) => player.team === team).map((player) => teamValue(player, players)));
 	const averages: Record<TeamId, number> = { a: average('a'), b: average('b') };
 	return players.map(({ userId, team, rating }) => {
 		const opponentAverage = averages[team === 'a' ? 'b' : 'a'];

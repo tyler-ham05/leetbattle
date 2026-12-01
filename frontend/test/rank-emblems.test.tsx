@@ -266,6 +266,17 @@ describe('Rank emblems: the rank-update screen', () => {
 		expect(screen.getByText('DEFEAT')).toBeTruthy();
 	});
 
+	// US-7-T-4: draws came back, and a draw is rated, so it has a rank update.
+	it('says DRAW after a draw', () => {
+		render(<RankUpdate before={700} after={700} won={false} draw onContinue={vi.fn()} />);
+		expect(screen.getByText('DRAW')).toBeTruthy();
+	});
+
+	it('does not call a draw a defeat', () => {
+		render(<RankUpdate before={700} after={700} won={false} draw onContinue={vi.fn()} />);
+		expect(screen.queryByText('DEFEAT')).toBeNull();
+	});
+
 	it('calls onContinue from Continue', async () => {
 		const onContinue = vi.fn();
 		render(<RankUpdate before={688} after={712} won onContinue={onContinue} />);

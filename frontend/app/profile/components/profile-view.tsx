@@ -57,13 +57,14 @@ function Stat({ label, value, suffix = '', detail }: { label: string; value: num
 }
 
 // US-7-T-5: a player profile. The card fills the left 30%; the right 70% has
-// when they joined, the name with the description beside it, the three stats,
+// when they joined, the name with the description beside it, the four stats,
 // the league row and the last 10 matches. `edit` is only given on your own profile.
 export default function ProfileView({ profile, edit }: { profile: PublicProfile; edit?: ProfileEditor }) {
 	const wins = profile.wins ?? 0;
 	const losses = profile.losses ?? 0;
-	// There are no draws, so every match is a win or a loss.
-	const played = wins + losses;
+	const draws = profile.draws ?? 0;
+	// US-7-T-4: every match is a win, a loss or a draw.
+	const played = wins + losses + draws;
 	const name = shownName(profile);
 	return (
 		<main data-testid="player-profile" className="lb-pc-wrap" style={leagueLook(profile.league ?? 'Bronze I')}>
@@ -79,6 +80,7 @@ export default function ProfileView({ profile, edit }: { profile: PublicProfile;
 					<div className="lb-pc-stats">
 						<Stat label="Wins" value={wins} detail={`of ${played} matches`} />
 						<Stat label="Losses" value={losses} detail={`of ${played} matches`} />
+						<Stat label="Draws" value={draws} detail="scores level at time" />
 						<Stat label="Win rate" value={played ? Math.round((wins / played) * 100) : 0} suffix="%" detail={`${wins} wins in ${played}`} />
 					</div>
 				</div>

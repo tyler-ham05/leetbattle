@@ -16,7 +16,12 @@
 //  - After a Team A win, a Team B player's rating in GET /me should go down
 //  - After a Team A win, a Team A player's wins in GET /me should be 1
 //  - After a Team A win, a Team B player's losses in GET /me should be 1
-//  - (Draws were removed) A report with no winner should return 400 and change no rating
+//  - After a draw (no winner), a player's draws in GET /me should be 1 (US-7-T-4 brought draws back)
+//  - After a draw between two equal players, neither rating should change
+// Parties (US-7-T-4)
+//  - In a 2v2 where a party (1500 and 100) beats two 800s, the losers' change should be worked out
+//    against the party's aggregate MMR (1150), so each 800 ends at 796, not 784
+//  - A party id that isn't text should return 400
 //  - Every change should use the ratings from before the match: in the worked example sent as one result, the 350 should end at 370 (not a value based on a teammate's new rating)
 //  - A listed user who doesn't exist should be skipped, and the other players should still be updated
 //  - The response should list each updated player's oldRating, newRating and change
@@ -62,7 +67,7 @@ function report(body: unknown, key: string | null = INTERNAL_KEY) {
 	return req.send(body);
 }
 
-// A 1v1 between two fresh players, with `winner` ('a' or 'b'; null is refused now draws are gone).
+// A 1v1 between two fresh players, with `winner` ('a', 'b' or null for a draw).
 async function oneVsOne(winner: 'a' | 'b' | null) {
 	const [a, b] = await Promise.all([signUp(), signUp()]);
 	const res = await report({ gameId: randomUUID(), winner, players: [{ userId: a.id, team: 'a' }, { userId: b.id, team: 'b' }] });
@@ -153,16 +158,41 @@ describe('US-7-T-1 POST /internal/match-results updates every player', () => {
 		expect((await profileOf(b)).losses).toBe(1);
 	});
 
-	// Draws were removed: GameService never sends a result without a winner
-	// (a 0-0 is a no contest and isn't reported), so AuthService refuses one.
-	it('returns 400 for a report with no winner', async () => {
-		const { res } = await oneVsOne(null);
-		expect(res.status).toBe(400);
+	// US-7-T-4: draws are back (no winner, S = 0.5 for everyone).
+	it('counts a draw when there is no winner', async () => {
+		const { a } = await oneVsOne(null);
+		expect((await profileOf(a)).draws).toBe(1);
 	});
 
-	it('changes no rating for a report with no winner', async () => {
+	it('leaves two equal players\' ratings alone after a draw', async () => {
 		const { a } = await oneVsOne(null);
 		expect((await profileOf(a)).rating).toBe(50);
+	});
+
+	// US-7-T-4 criterion 12: a party counts at its aggregate MMR (average plus
+	// half the gap to the highest), not its plain average. Against 1150 an 800
+	// expected about 0.118, so losing costs 4 (796); against the average of 800
+	// it would have cost 16 (784).
+	it('rates the losers of a party\'s win against the party\'s aggregate MMR', async () => {
+		const [high, low, rivalOne, rivalTwo] = await Promise.all(Array.from({ length: 4 }, signUp));
+		await Promise.all([setRating(high, 1500), setRating(low, 100), setRating(rivalOne, 800), setRating(rivalTwo, 800)]);
+		await report({
+			gameId: randomUUID(),
+			winner: 'a',
+			players: [
+				{ userId: high.id, team: 'a', partyId: 'party-1' },
+				{ userId: low.id, team: 'a', partyId: 'party-1' },
+				{ userId: rivalOne.id, team: 'b' },
+				{ userId: rivalTwo.id, team: 'b' },
+			],
+		});
+		expect((await profileOf(rivalOne)).rating).toBe(796);
+	});
+
+	it('returns 400 for a party id that isn\'t text', async () => {
+		const [a, b] = await Promise.all([signUp(), signUp()]);
+		const res = await report({ gameId: randomUUID(), winner: 'a', players: [{ userId: a.id, team: 'a', partyId: 7 }, { userId: b.id, team: 'b' }] });
+		expect(res.status).toBe(400);
 	});
 
 	// All six changes come from the pre-match ratings; if the 50 were saved as 79

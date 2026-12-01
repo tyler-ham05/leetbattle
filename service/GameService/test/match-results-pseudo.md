@@ -8,8 +8,8 @@
 - The report should name the winning team ("a" or "b")
 - The report should list every player on the roster with their team
 - A player who left mid-match should still be listed in the report
-- A no contest (a 0-0 at time) should not be reported, so nobody's rating or record changes
-- A match decided by the tiebreak (level scores, one team got there first) should still be reported
+- A draw (level scores at time, 0-0 included; US-7-T-4) should be reported with winner null
+- (US-7-T-4) The report should give each party member their party's id, and solo players none
 
 ## A failed report doesn't break the match
 - When AuthService answers with an error, the players should still receive "game:ended"

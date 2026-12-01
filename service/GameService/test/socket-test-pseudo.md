@@ -65,11 +65,14 @@
 ## Game should decide the winner when time runs out
 - When team a has the higher score, team a should win
 - When team b has the higher score, team b should win
-- When the scores are level, the team that reached its score first should win (draws were removed)
-- PR #214 review: when a team reached its score is the time it submitted, not when grading finished
-- A 0-0, or level scores reached at the same moment, should be a no contest with no winner
-- When a submission raises a team's score, GameService should record when
-- A submission that adds no points should record nothing
+- When the scores are level, the game should be a draw (US-7-T-4 brought draws back)
+- A 0-0 should be a draw too
+
+## Players' parties (US-7-T-4)
+- When the game is created, each party member should keep their party's id
+- A solo player should have no party id
+- A party id that isn't text should be refused with 400
+- The match report should name each player's party (or none)
 
 ## Game should still finish when saving its end fails
 - When the database can't save the end of the game, the players should still receive the result
@@ -295,7 +298,7 @@
  // Game should decide the winner when time runs out
  //  - When team a has the higher score, team a should win
  //  - When team b has the higher score, team b should win
- //  - When the scores are level, the team that reached its score first should win (no draws)
+ //  - When the scores are level (0-0 included), the game should be a draw
 
  // Game should still finish when saving its end fails
  //  - When the database can't save the end of the game, the players should still receive the result
