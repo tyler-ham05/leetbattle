@@ -6,6 +6,8 @@ import { fakeUser, jsonResponse, requestsOf, stubFetch } from './helpers';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
+// Lobbies page: the open-lobbies list is faked as empty, so these tests only see the join request.
+vi.mock('../app/lobby/open-lobbies', () => ({ useOpenLobbies: () => ({ lobbies: [], failed: false }) }));
 vi.mock('../app/login/context', () => ({
 	useAuth: () => ({ user: fakeUser, logout: vi.fn(), isLoading: false }),
 }));
