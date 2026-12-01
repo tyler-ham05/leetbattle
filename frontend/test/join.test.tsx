@@ -40,6 +40,16 @@ describe('US-9-2 typing a lobby code', () => {
 		await userEvent.type(codeField(), 'A1!2');
 		expect(codeField().value).toBe('A12');
 	});
+
+	// Codes are drawn from an upper-case alphabet (LobbyService's
+	// LOBBY_CODE_ALPHABET) and looked up in a case-sensitive Map, so a code
+	// typed in lower case has to become upper case to match. The field's
+	// `uppercase` class only transforms how the value looks, not the value.
+	it('US-9-2 upper-cases a lower-case lobby code typed into the field', async () => {
+		render(<JoinPage />);
+		await userEvent.type(codeField(), 'abcd');
+		expect(codeField().value).toBe('ABCD');
+	});
 });
 
 describe('US-9-2 submitting a lobby code', () => {

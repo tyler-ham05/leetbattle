@@ -2,6 +2,7 @@
 Render the join page
 - User should be able to type 4 characters into a join lobby field
 - User should only be able to type alphanumeric characters
+- A code typed in lower case should become upper case, since codes are drawn from an upper-case alphabet and matched exactly (the field only displays upper case)
 - On submit, user should make a call to the lobbyservice endpoint /lobby/join/[code]
     - The endpoint should be called with the correct path parameter
     - If the response is a 200, then navigate to lobby/[code]
