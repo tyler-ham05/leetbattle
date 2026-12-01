@@ -983,7 +983,7 @@ html.lb-intro-seen { --lb-intro-delay: 0.1s; }
 .lb-lad-giant > span:nth-child(2) { margin-inline: -0.08em; }
 .lb-lad-giant > span:first-child { transform: translateX(0.55em); }
 .lb-lad-giant > span:last-child { transform: translateX(-0.55em); }
-.lb-lad-giant[data-on="true"] > span { transform: none; }
+.lb-lad-giant[data-on="true"] > span { transform: translateX(var(--lb-nudge, 0)); }
 .lb-lad-side {
   opacity: 0; filter: blur(8px);
   transition: opacity 0.35s ease, filter 0.35s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1098,7 +1098,7 @@ html.lb-intro-seen { --lb-intro-delay: 0.1s; }
   }
   .lb-breath, .lb-nod { animation: none; }
   .lb-lad-giant, .lb-lad-roll > span { filter: none; transition: opacity 0.2s ease; }
-  .lb-lad-giant > span { transform: none !important; transition: none; }
+  .lb-lad-giant > span { transform: translateX(var(--lb-nudge, 0)) !important; transition: none; }
   .lb-lad-side { filter: none; transform: none !important; transition: opacity 0.2s ease; }
   .lb-lad-filled { animation: none; }
   .lb-lad-searching::after { animation: none; }

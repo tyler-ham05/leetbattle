@@ -5,6 +5,8 @@
 // Nothing here reaches a backend: the auth context and the queue socket are
 // fakes, AuthService's GET /users/:id is the mocked getUser below, and the
 // ban and result screens only get props.
+import * as fs from 'fs';
+import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -227,6 +229,50 @@ describe('Ladder: the seats stay up long enough to read the rivals\' ranks', () 
 		render(<LadderPage />);
 		advance(4000);
 		expect(mocks.push).toHaveBeenCalledWith('/game/game-1');
+	});
+});
+
+// ---------------------------------------------------------------- Ladder background
+
+// The giant team size behind the Ladder, for a size ('1v1', ...), and its three letters.
+const giant = (size: string) => Array.from(document.querySelectorAll<HTMLElement>('.lb-lad-giant')).find((el) => el.textContent === size) as HTMLElement;
+const letters = (size: string) => Array.from(giant(size).children) as HTMLElement[];
+
+describe('Ladder background: the digits look evenly spaced', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		configureQueue();
+	});
+	afterEach(() => cleanup());
+
+	it('nudges the 1v1 digits right by 0.04em', () => {
+		render(<LadderPage />);
+		expect(letters('1v1')[0].style.getPropertyValue('--lb-nudge')).toBe('0.04em');
+	});
+
+	it('nudges the 2v2 digits right by 0.01em', () => {
+		render(<LadderPage />);
+		expect(letters('2v2')[2].style.getPropertyValue('--lb-nudge')).toBe('0.01em');
+	});
+
+	it('does not nudge the 3v3 digits', () => {
+		render(<LadderPage />);
+		expect(letters('3v3')[0].style.getPropertyValue('--lb-nudge')).toBe('');
+	});
+
+	it('never nudges the "v"', () => {
+		render(<LadderPage />);
+		expect(letters('1v1')[1].style.getPropertyValue('--lb-nudge')).toBe('');
+	});
+
+	it('moves a shown size\'s digits to their nudge', () => {
+		const css = fs.readFileSync(path.resolve(__dirname, '../app/globals.css'), 'utf8');
+		expect(css).toContain('.lb-lad-giant[data-on="true"] > span { transform: translateX(var(--lb-nudge, 0)); }');
+	});
+
+	it('keeps the nudge with reduced motion', () => {
+		const css = fs.readFileSync(path.resolve(__dirname, '../app/globals.css'), 'utf8');
+		expect(css).toContain('.lb-lad-giant > span { transform: translateX(var(--lb-nudge, 0)) !important; transition: none; }');
 	});
 });
 

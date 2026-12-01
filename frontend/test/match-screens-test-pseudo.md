@@ -60,3 +60,12 @@
 - game.test.tsx: the ban heading is now "Ban a question", and the vote buttons "Ban question N"
 - score-feed.test.tsx: a question's row header now also holds its difficulty and "Worth 150", so its title is read from the title inside it; the Total label is a plain cell, so there is still one row header per question
 - The other Ladder tests (ladder-launcher, ladder-return, ladder-party, ladder, match-start, rank-emblems) fake the rank look-up, so they never reach AuthService
+
+## Ladder background: the digits look evenly spaced
+(The same digit faces outward on the left and inward on the right, so the left one looks further out. Each size nudges both digits right by an amount picked by eye on the canvas.)
+- In 1v1, the background's digits should be nudged right by 0.04em
+- In 2v2, the background's digits should be nudged right by 0.01em
+- In 3v3, the background's digits should not be nudged
+- The "v" should never be nudged
+- Once the size is shown, the digits should sit at their nudge (not at none), and the CSS should use the nudge
+- With reduced motion, the digits should still sit at their nudge (just without sliding there)

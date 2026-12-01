@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import RequireAuth from '../login/protected';
 import { useAuth } from '../login/context';
@@ -18,6 +18,11 @@ import LadderRank from './rank';
 const SIZES: QueueMode[] = ['1v1', '2v2', '3v3'];
 // Players on each team.
 const TEAM: Record<QueueMode, number> = { '1v1': 1, '2v2': 2, '3v3': 3 };
+// The same digit faces outward on the left of the giant team size and inward
+// on the right, so the left one looks further out. Both digits move right by
+// an amount picked by eye (match screens): the 1's flag needs the most.
+const GIANT_NUDGE: Partial<Record<QueueMode, string>> = { '1v1': '0.04em', '2v2': '0.01em' };
+const nudgeOf = (size: QueueMode) => (GIANT_NUDGE[size] ? ({ '--lb-nudge': GIANT_NUDGE[size] } as CSSProperties) : undefined);
 // More gamemodes are added here as they arrive.
 const GAMEMODES = ['Classic'];
 // "MATCH FOUND" shows on the button this long, then the match-start screen
@@ -380,9 +385,9 @@ function Ladder() {
 							aria-hidden="true"
 							className="lb-lad-giant absolute inset-0 flex items-center justify-center font-mono leading-none font-extrabold text-ink"
 						>
-							<span>{option[0]}</span>
+							<span style={nudgeOf(option)}>{option[0]}</span>
 							<span>v</span>
-							<span>{option[2]}</span>
+							<span style={nudgeOf(option)}>{option[2]}</span>
 						</div>
 					))}
 				</div>
