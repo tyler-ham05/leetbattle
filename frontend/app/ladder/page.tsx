@@ -378,7 +378,7 @@ function Ladder() {
 							key={option}
 							data-on={option === shownSize}
 							aria-hidden="true"
-							className="lb-lad-giant absolute inset-0 flex items-center justify-center leading-none font-extrabold text-ink"
+							className="lb-lad-giant absolute inset-0 flex items-center justify-center font-mono leading-none font-extrabold text-ink"
 						>
 							<span>{option[0]}</span>
 							<span>v</span>

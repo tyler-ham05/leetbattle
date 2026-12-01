@@ -19,11 +19,16 @@ describe('numbers follow the main font', () => {
 		['game/[gameId]/page.tsx', 'function Clock(', 'the ban and pick clocks'],
 		['game/components/result-screen.tsx', 'Q{i + 1}', 'the question numbers'],
 		['ladder/page.tsx', 'data-testid="in-queue"', 'the IN QUEUE count'],
-		['ladder/page.tsx', 'lb-lad-giant', 'the giant team size'],
 		['ladder/page.tsx', 'text-[32px] leading-[34px]', 'the team size tile'],
 		['ladder/page.tsx', 'flex h-11 items-center rounded-lg px-3 text-left', 'the team size menu'],
 	])('in %s, draws %s without the mono font (%s)', (file, marker) => {
 		expect(lineWith(file, marker)).not.toContain('font-mono');
+	});
+
+	// The giant team size behind the Ladder is spaced for mono's wider letters:
+	// in the main font its digits overlap the "v". It has no 0, so no dotted zero.
+	it('keeps the giant team size behind the Ladder in mono', () => {
+		expect(lineWith('ladder/page.tsx', 'lb-lad-giant')).toContain('font-mono');
 	});
 
 	// The lobby code keeps mono on purpose: the dotted 0 tells it apart from O.
