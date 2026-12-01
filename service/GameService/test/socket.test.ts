@@ -151,6 +151,9 @@ interface GameStatePayload {
 	solved: Record<'a' | 'b', string[]>; // task_ids each team has solved
 	players: { userId: string; team: 'a' | 'b'; connected: boolean; left: boolean }[];
 	forfeitVotes: Record<'a' | 'b', number>;
+	// Match screens: each team's best points per question, by task id, and the
+	// tests that score came from (test/question-points-pseudo.md).
+	questionPoints?: Record<'a' | 'b', Record<string, { points: number; passed: number; total: number }>>;
 }
 
 // The payload GameService sends on `game:ended`.
@@ -1755,5 +1758,83 @@ describe('deselecting a pick (US-8-2)', () => {
 			const { ended } = await forfeitedOneVsOne();
 			expect(await ended).toEqual({ winner: 'b', reason: 'forfeit' });
 		});
+	});
+});
+
+// Match screens: points per question for the result screen's breakdown.
+// Pseudocode: test/question-points-pseudo.md. The fake CodeService grades
+// "partial:<passed>/<total>" as exactly that many tests passed.
+describe('points per question (match screens)', () => {
+	it('a new game has an empty questionPoints entry for each team', async () => {
+		// The first state of play, before anyone has submitted.
+		const { sockets } = await banningGame(1, 1);
+		const state = await nextState(sockets[0], (next) => next.phase === 'playing');
+		expect(state.questionPoints).toEqual({ a: {}, b: {} });
+	});
+
+	it('6 of 10 tests gives the team that share of the question\'s points, with the test counts', async () => {
+		const { sockets, pool } = await playingGame(1, 1);
+		const graded = nextState(sockets[1], (state) => Object.keys(state.questionPoints?.a ?? {}).length > 0);
+		await submit(sockets[0], pool[0].questionId, 'partial:6/10');
+		expect((await graded).questionPoints?.a[pool[0].taskId]).toEqual({ points: pointsForSubmission(pool[0].difficulty, 6, 10), passed: 6, total: 10 });
+	});
+
+	it('solving a question (10 of 10) gives its full points', async () => {
+		const { sockets, pool } = await playingGame(1, 1);
+		const graded = nextState(sockets[1], (state) => Object.keys(state.questionPoints?.a ?? {}).length > 0);
+		await submit(sockets[0], pool[0].questionId, 'partial:10/10');
+		expect((await graded).questionPoints?.a[pool[0].taskId]).toEqual({ points: pointsForSubmission(pool[0].difficulty, 10, 10), passed: 10, total: 10 });
+	});
+
+	it('a team scoring on a question does not add it to the other team', async () => {
+		const { sockets, pool } = await playingGame(1, 1);
+		const graded = nextState(sockets[1], (state) => Object.keys(state.questionPoints?.a ?? {}).length > 0);
+		await submit(sockets[0], pool[0].questionId, 'partial:6/10');
+		expect((await graded).questionPoints?.b).toEqual({});
+	});
+
+	it('a submission that passes no tests does not add the question', async () => {
+		const { sockets, pool } = await playingGame(1, 1);
+		// GameService sends a fresh state once each submission is graded.
+		const graded = nextState(sockets[1]);
+		await submit(sockets[0], pool[0].questionId, 'partial:0/10');
+		expect((await graded).questionPoints?.a).toEqual({});
+	});
+
+	it('a better submission replaces the team\'s entry (6 of 10, then 8 of 10)', async () => {
+		const { sockets, pool } = await playingGame(1, 1);
+		await submit(sockets[0], pool[0].questionId, 'partial:6/10');
+		await pause(AFTER_COOLDOWN_MS);
+		const graded = nextState(sockets[1], (state) => state.questionPoints?.a[pool[0].taskId]?.passed === 8);
+		await submit(sockets[0], pool[0].questionId, 'partial:8/10');
+		expect((await graded).questionPoints?.a[pool[0].taskId]).toEqual({ points: pointsForSubmission(pool[0].difficulty, 8, 10), passed: 8, total: 10 });
+	});
+
+	it('a worse submission keeps the team\'s entry (8 of 10, then 3 of 10)', async () => {
+		const { sockets, pool } = await playingGame(1, 1);
+		await submit(sockets[0], pool[0].questionId, 'partial:8/10');
+		await pause(AFTER_COOLDOWN_MS);
+		const graded = nextState(sockets[1]);
+		await submit(sockets[0], pool[0].questionId, 'partial:3/10');
+		expect((await graded).questionPoints?.a[pool[0].taskId]).toEqual({ points: pointsForSubmission(pool[0].difficulty, 8, 10), passed: 8, total: 10 });
+	});
+
+	it('the points in a team\'s questionPoints add up to its score', async () => {
+		const { sockets, pool } = await playingGame(1, 1);
+		await submit(sockets[0], pool[0].questionId, 'partial:6/10');
+		await pause(AFTER_COOLDOWN_MS);
+		const graded = nextState(sockets[1], (state) => Object.keys(state.questionPoints?.a ?? {}).length === 2);
+		await submit(sockets[0], pool[1].questionId, 'partial:3/10');
+		const state = await graded;
+		const sum = Object.values(state.questionPoints?.a ?? {}).reduce((total, entry) => total + entry.points, 0);
+		expect(sum).toBe((state as unknown as { scores: Record<'a' | 'b', number> }).scores.a);
+	});
+
+	it('team a\'s game state includes team b\'s questionPoints', async () => {
+		const { sockets, pool } = await playingGame(1, 1);
+		// Team b (sockets[1]) scores; team a (sockets[0]) must see it.
+		const graded = nextState(sockets[0], (state) => Object.keys(state.questionPoints?.b ?? {}).length > 0);
+		await submit(sockets[1], pool[0].questionId, 'partial:6/10');
+		expect(Object.keys((await graded).questionPoints?.b ?? {})).toEqual([pool[0].taskId]);
 	});
 });

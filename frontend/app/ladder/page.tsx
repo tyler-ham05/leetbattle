@@ -10,6 +10,9 @@ import { useQueueSocket } from './socket-context';
 import { displayNameOf } from './display-name';
 import type { QueueMode } from './socket-context';
 import MatchStart from './match-start';
+import RankEmblem from '../_shared/rank-emblem';
+import { usePlayerRanks } from './player-ranks';
+import type { PlayerRank } from './player-ranks';
 import LadderRank from './rank';
 
 const SIZES: QueueMode[] = ['1v1', '2v2', '3v3'];
@@ -20,7 +23,8 @@ const GAMEMODES = ['Classic'];
 // "MATCH FOUND" shows on the button this long, then the match-start screen
 // plays for START_MS before the game opens. GameService starts the match 5
 // seconds after creating it, so every player still arrives in time.
-const FOUND_MS = 600;
+// Match screens: 1.2 s (not 0.6), so the rivals' ranks on the seats can be read.
+const FOUND_MS = 1200;
 const START_MS = 2800;
 
 function clock(seconds: number) {
@@ -144,13 +148,15 @@ const FOCUS = 'outline-none focus-visible:outline-2 focus-visible:outline-offset
 // One team's seats down the side of the page. It slides in only while the
 // player is queued (and is hidden from screen readers otherwise).
 // `action` sits right after the label (the player's Invite friends, US-7-T-3).
-function TeamColumn({ side, label, size, filled, names, own, searching, entered, action }: {
+function TeamColumn({ side, label, size, filled, names, ranks, own, searching, entered, action }: {
 	side: 'mine' | 'rivals';
 	label: string;
 	action?: ReactNode;
 	size: number;
 	filled: number;
 	names?: string[];
+	// Match screens: each seat's rank, in seat order; undefined shows the name only.
+	ranks?: (PlayerRank | undefined)[];
 	own?: string;
 	searching: boolean;
 	entered: boolean;
@@ -175,6 +181,7 @@ function TeamColumn({ side, label, size, filled, names, own, searching, entered,
 				const name = seatName(seat, filled, names, mine ? own : undefined, searching);
 				const known = isFilled && name !== 'Player found';
 				const isYou = mine && seat === 0;
+				const rank = known ? ranks?.[seat] : undefined;
 				return (
 					<div
 						key={seat}
@@ -184,9 +191,18 @@ function TeamColumn({ side, label, size, filled, names, own, searching, entered,
 							isFilled ? `lb-lad-filled border-solid bg-surface ${mine ? 'border-primary/55' : 'border-secondary/55'}` : 'border-transparent bg-raised text-muted'
 						} ${known ? `text-[24px] font-extrabold ${mine ? 'text-primary' : 'text-secondary'}` : isFilled ? 'text-ink' : ''}`}
 					>
-						<span data-seat-name="" className={`min-w-0 flex-1 ${isFilled ? 'truncate' : searching ? 'lb-lad-searching' : ''}`}>
-							{/* While queued, the dots after "Searching" count up (CSS), then start again. */}
-							{name}
+						{rank && <RankEmblem league={rank.league} size={40} tight className="shrink-0" />}
+						<span className={`flex min-w-0 flex-1 flex-col gap-1 ${mine ? '' : 'items-end'}`}>
+							<span data-seat-name="" className={`min-w-0 max-w-full ${isFilled ? 'truncate' : searching ? 'lb-lad-searching' : ''}`}>
+								{/* While queued, the dots after "Searching" count up (CSS), then start again. */}
+								{name}
+							</span>
+							{rank && (
+								<span data-seat-rank="" className={`flex gap-2.5 text-[14px] leading-none tracking-normal ${mine ? '' : 'flex-row-reverse'}`}>
+									<span className="font-semibold text-ink">{rank.league}</span>
+									<span className="font-medium text-muted">{rank.rating}</span>
+								</span>
+							)}
 						</span>
 						{isYou && <span className="rounded-md bg-primary px-2 py-1 font-mono text-[12px] font-bold tracking-[0.16em] text-on-primary">YOU</span>}
 					</div>
@@ -333,6 +349,14 @@ function Ladder() {
 	// The party fills the player's team first, by name (US-7-T-3).
 	const myTeamNames = matched?.yourTeam ?? (teammates.length > 0 && you ? [you, ...teammates.map((member) => member.displayName)] : undefined);
 	const rivalsFilled = Math.max(waiting - team, 0);
+	// Match screens: every seated player's id, in seat order, for their rank.
+	// The player's own seat shows none: the big rank in the middle is theirs.
+	const myTeamIds = matched?.yourTeamIds ?? (teammates.length > 0 && user ? [user.id, ...teammates.map((member) => member.userId)] : undefined);
+	const rivalIds = matched?.rivalIds;
+	const lookedUp = usePlayerRanks([...(myTeamIds ?? []), ...(rivalIds ?? [])].filter((id) => id !== user?.id));
+	const rankOf = (id: string) => (id === user?.id ? undefined : lookedUp[id]);
+	const myRanks = myTeamIds?.map(rankOf);
+	const rivalRanks = rivalIds?.map(rankOf);
 
 	// US-7-T-3: only the 2v2 and 3v3 queues have room for friends. It shows for
 	// the picked team size by default, not only once PLAY is pressed.
@@ -373,8 +397,8 @@ function Ladder() {
 				</div>
 				{/* The team columns hang off the rank card: the first seat lines up with its top. */}
 				<div className="relative">
-					<TeamColumn side="mine" label="Your team" size={team} filled={mineFilled} names={myTeamNames} own={you} searching={busy} entered={entered} action={inviteButton} />
-					<TeamColumn side="rivals" label="Rivals" size={team} filled={rivalsFilled} names={matched?.rivals} searching={busy} entered={entered} />
+					<TeamColumn side="mine" label="Your team" size={team} filled={mineFilled} names={myTeamNames} ranks={myRanks} own={you} searching={busy} entered={entered} action={inviteButton} />
+					<TeamColumn side="rivals" label="Rivals" size={team} filled={rivalsFilled} names={matched?.rivals} ranks={rivalRanks} searching={busy} entered={entered} />
 					<LadderRank user={user} />
 					{/* The queue count, only while queued. It folds open under the rank card on
 					    Play and shut again on Leave, so there is no empty gap before PLAY. */}

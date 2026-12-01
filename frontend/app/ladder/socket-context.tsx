@@ -27,6 +27,9 @@ export interface QueueMatch {
 	gameId: string;
 	yourTeam?: string[];
 	rivals?: string[];
+	// Match screens: each player's user id, in the same order as the names.
+	yourTeamIds?: string[];
+	rivalIds?: string[];
 }
 
 export interface PartyMember {

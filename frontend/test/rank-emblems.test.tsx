@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, replace: vi.fn() }) }));
+// Match screens: the seat rank look-up is faked, so no test reaches AuthService.
+vi.mock('../app/ladder/player-ranks', () => ({ usePlayerRanks: () => ({}) }));
 vi.mock('../app/login/context', () => ({ useAuth: () => ({ user: mocks.user, isLoading: false }) }));
 vi.mock('../app/ladder/socket-context', async (importOriginal) => ({
 	...(await importOriginal<typeof import('../app/ladder/socket-context')>()),

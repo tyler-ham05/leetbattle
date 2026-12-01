@@ -21,6 +21,8 @@ const ladderMocks = vi.hoisted(() => ({
 }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: ladderMocks.push, replace: vi.fn() }) }));
+// Match screens: the seat rank look-up is faked, so no test reaches AuthService.
+vi.mock('../app/ladder/player-ranks', () => ({ usePlayerRanks: () => ({}) }));
 vi.mock('../app/login/context', () => ({ useAuth: () => ({ user: fakeUser, isLoading: false }) }));
 vi.mock('../app/ladder/socket-context', () => ({
 	useQueueSocket: () => ladderMocks.useQueueSocket(),
@@ -150,12 +152,12 @@ describe('US-7-T-2 leaving a queue (criterion 8)', () => {
 
 describe('US-7-T-2 match found (criterion 3)', () => {
 	it('US-7-T-2 takes the player to the new game once a match is found', () => {
-		// US-10-T-10: after the match-start screen (600 ms + 2800 ms = 3400 ms), not straight away.
+		// US-10-T-10: after the match-start screen (1200 ms + 2800 ms = 4000 ms, match screens), not straight away.
 		vi.useFakeTimers();
 		configureQueue({ context: { matched: { gameId: 'game-1' } } });
 		render(<LadderPage />);
 		act(() => {
-			vi.advanceTimersByTime(3400);
+			vi.advanceTimersByTime(4000);
 		});
 		vi.useRealTimers();
 

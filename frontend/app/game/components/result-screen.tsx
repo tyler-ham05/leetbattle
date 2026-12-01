@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { TeamId } from '../../lobby/socket-context';
-import type { GamePlayer, GameResult, PoolProblem } from '../socket-context';
+import type { GamePlayer, GameResult, PoolProblem, QuestionPoints } from '../socket-context';
 import { useCountUp } from '../../_shared/use-count-up';
 import { teamsFor } from '../../_shared/teams';
 import type { ShownTeam } from '../../_shared/teams';
@@ -68,28 +68,69 @@ function TeamHalf({ team, score, players, won, side }: { team: ShownTeam; score:
 	);
 }
 
+// What a question is worth in full, by difficulty (GameService's POINTS_BY_DIFFICULTY).
+const WORTH: Record<string, number> = { Easy: 150, Medium: 300, Hard: 450 };
+
+// One team's cell: the points it earned with "Solved" or "6 of 10 tests"
+// under them, "Solved" alone from an older GameService, or "–".
+function PointsCell({ team, entry, solved }: { team: ShownTeam; entry?: QuestionPoints; solved: boolean }) {
+	if (entry && entry.points > 0) {
+		return (
+			<td className="py-4">
+				<span className="flex flex-col gap-1">
+					<span data-points="" className={`text-[22px] leading-none font-extrabold tracking-[-0.02em] ${team.color}`}>{entry.points}</span>
+					<span className="text-[13px] text-muted">{solved ? 'Solved' : `${entry.passed} of ${entry.total} tests`}</span>
+				</span>
+			</td>
+		);
+	}
+	if (solved) return <td className={`py-4 font-semibold ${team.color}`}>Solved</td>;
+	return <td className="py-4 text-[17px] text-muted">–</td>;
+}
+
 // Under the halves (US-4-T-6): each question in the pool, by position and
-// title, and whether each team solved it.
-function Breakdown({ teams, pool, solved }: { teams: ShownTeam[]; pool: PoolProblem[]; solved: Record<TeamId, string[]> }) {
+// title, with its difficulty and what it's worth, then the points each team
+// earned on it (match screens), and each team's total.
+function Breakdown({ teams, pool, solved, questionPoints, scores, winner }: {
+	teams: ShownTeam[];
+	pool: PoolProblem[];
+	solved: Record<TeamId, string[]>;
+	questionPoints?: Record<TeamId, Record<string, QuestionPoints>>;
+	scores: Record<TeamId, number>;
+	winner: TeamId | null;
+}) {
 	return (
-		<table aria-label="Questions" className="lb-result-rise mx-auto w-full max-w-2xl text-left text-[15px]" style={{ '--d': `${BREAKDOWN_AT}s` } as CSSProperties}>
+		<table aria-label="Questions" className="lb-result-rise mx-auto w-full max-w-3xl text-left text-[15px]" style={{ '--d': `${BREAKDOWN_AT}s` } as CSSProperties}>
 			<thead>
 				<tr className="border-b border-line text-sm text-muted">
 					<th className="py-2 font-medium">Question</th>
-					{teams.map((team) => <th key={team.id} className="w-32 py-2 font-medium">{team.name}</th>)}
+					{teams.map((team) => <th key={team.id} className="w-40 py-2 font-medium">{team.name}</th>)}
 				</tr>
 			</thead>
 			<tbody>
 				{pool.map((problem, i) => (
 					<tr key={problem.taskId} className="border-b border-line">
-						<th scope="row" className="py-2.5 font-medium text-ink">
-							<span className="text-muted">Q{i + 1}</span> {titleFromTaskId(problem.taskId)}
+						<th scope="row" className="py-4 pr-6 font-medium">
+							<span className="flex flex-col gap-1.5">
+								<span data-question-title="" className="text-[17px] text-ink"><span className="text-muted">Q{i + 1}</span> {titleFromTaskId(problem.taskId)}</span>
+								<span className="flex gap-3.5 text-[13px] font-normal text-muted">
+									<span>{problem.difficulty}</span>
+									{WORTH[problem.difficulty] && <span>Worth {WORTH[problem.difficulty]}</span>}
+								</span>
+							</span>
 						</th>
-						{teams.map((team) => (solved[team.id].includes(problem.taskId)
-							? <td key={team.id} className={`py-2.5 font-semibold ${team.color}`}>Solved</td>
-							: <td key={team.id} className="py-2.5 text-muted">–</td>))}
+						{teams.map((team) => (
+							<PointsCell key={team.id} team={team} entry={questionPoints?.[team.id]?.[problem.taskId]} solved={solved[team.id].includes(problem.taskId)} />
+						))}
 					</tr>
 				))}
+				<tr>
+					{/* A plain cell, so the row headers stay one per question. */}
+					<td className="pt-5 text-[15px] font-semibold text-muted">Total</td>
+					{teams.map((team) => (
+						<td key={team.id} className={`pt-5 text-3xl leading-none font-extrabold tracking-[-0.03em] ${winner === team.id ? team.color : 'text-muted'}`}>{scores[team.id]}</td>
+					))}
+				</tr>
 			</tbody>
 		</table>
 	);
@@ -119,7 +160,7 @@ function BackToLadder({ onDone }: { onDone?: () => void }) {
 // aren't one of the players), so a no contest or an onlooker gets neither Victory!
 // nor Defeat, just who won.
 // A ladder game (`ladder`) has no Play again: the player goes back to the Ladder.
-export default function ResultScreen({ result, myTeam, scores, players, pool, solved, ladder = false, onLadderDone }: {
+export default function ResultScreen({ result, myTeam, scores, players, pool, solved, questionPoints, ladder = false, onLadderDone }: {
 	result: GameResult;
 	ladder?: boolean;
 	// Rank emblems: called instead of opening the Ladder when the countdown ends.
@@ -129,6 +170,8 @@ export default function ResultScreen({ result, myTeam, scores, players, pool, so
 	players: GamePlayer[];
 	pool: PoolProblem[];
 	solved: Record<TeamId, string[]>;
+	// Match screens: each team's best points per question (from game:state).
+	questionPoints?: Record<TeamId, Record<string, QuestionPoints>>;
 }) {
 	const winner = result.winner;
 	const won = winner !== null && winner === myTeam;
@@ -160,7 +203,7 @@ export default function ResultScreen({ result, myTeam, scores, players, pool, so
 				))}
 			</div>
 
-			<Breakdown teams={teams} pool={pool} solved={solved} />
+			<Breakdown teams={teams} pool={pool} solved={solved} questionPoints={questionPoints} scores={scores} winner={winner} />
 
 			<div className="lb-result-rise flex flex-wrap justify-center gap-3" style={{ '--d': `${BUTTONS_AT}s` } as CSSProperties}>
 				{ladder

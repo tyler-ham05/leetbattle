@@ -685,6 +685,7 @@ export function createGameServer(app: Express, options: ServerOptions = {}) {
 				game.scores[team] += points - previousBest;
 				game.reachedAt[team] = submittedAt;
 				bestForTeam.set(problem.taskId, points);
+				game.bestTests[team].set(problem.taskId, { passed: grading.passed, total: grading.total });
 			}
 			try {
 				await pool.query(

@@ -11,12 +11,18 @@ export const capitalise = (word: string) => word.charAt(0).toUpperCase() + word.
 
 const CARD = 'relative flex min-h-[168px] w-full flex-col justify-between gap-5 overflow-hidden rounded-xl p-5 text-left';
 
-export function ChoiceScreen({ title, intro, progress, status, children }: {
+export function ChoiceScreen({ title, intro, progress, status, bars, quietStatus = false, wide = false, children }: {
 	title: string;
 	intro: ReactNode;
 	// The plain count of choices made, e.g. "2 of 4 bans made".
 	progress: string;
 	status: string;
+	// Match screens (ban vote): one bar per voter under the count, filled per vote in.
+	bars?: { total: number; filled: number };
+	// Match screens: the status line is kept for screen readers but not shown.
+	quietStatus?: boolean;
+	// Match screens: up to five questions in a row on a wide screen.
+	wide?: boolean;
 	children: ReactNode;
 }) {
 	return (
@@ -27,11 +33,20 @@ export function ChoiceScreen({ title, intro, progress, status, children }: {
 			</header>
 
 			<div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-line pb-5">
-				<span className="text-sm font-semibold">{progress}</span>
-				<p role="status" aria-live="polite" className="text-sm text-muted">{status}</p>
+				<span className="flex items-center gap-4">
+					<span className="text-sm font-semibold">{progress}</span>
+					{bars && (
+						<span aria-hidden="true" className="flex gap-1.5">
+							{Array.from({ length: bars.total }, (_, i) => (
+								<span key={i} data-testid="vote-bar" data-filled={i < bars.filled} className={`h-1.5 w-10 ${i < bars.filled ? 'bg-danger' : 'bg-line'}`} />
+							))}
+						</span>
+					)}
+				</span>
+				<p role="status" aria-live="polite" className={quietStatus ? 'sr-only' : 'text-sm text-muted'}>{status}</p>
 			</div>
 
-			<ul aria-label="Questions" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			<ul aria-label="Questions" className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-3 ${wide ? 'xl:grid-cols-5' : ''}`}>
 				{children}
 			</ul>
 		</section>
@@ -56,15 +71,22 @@ interface QuestionCardProps {
 	onChoose?: () => void;
 	// A line strikes across the card as it lands (a ban).
 	strike?: boolean;
+	// Match screens (ban vote): "Q1" instead of "Question 1".
+	short?: boolean;
+	// Match screens (ban vote): a red border on the player's own vote, a fainter
+	// one on a question only a teammate voted for.
+	tone?: 'chosen' | 'marked';
 }
 
-export function QuestionCard({ position, topics, title, state, footer, onChoose, strike = false }: QuestionCardProps) {
+const TONE = { chosen: 'border-danger bg-danger/[0.07]', marked: 'border-danger/40 bg-danger/[0.07]' };
+
+export function QuestionCard({ position, topics, title, state, footer, onChoose, strike = false, short = false, tone }: QuestionCardProps) {
 	const taken = state === 'taken';
 	const label = taken ? 'border border-line font-medium text-muted line-through' : 'bg-raised font-semibold';
 	const body = (
 		<>
 			<span className="flex flex-col gap-3.5">
-				<span data-testid="question-label" className="text-sm font-medium text-muted">Question {position}</span>
+				<span data-testid="question-label" className="text-sm font-medium text-muted">{short ? `Q${position}` : `Question ${position}`}</span>
 				{title ? (
 					<span data-testid="question-title" className={`text-[17px] font-semibold ${taken ? 'text-muted line-through' : 'text-ink'}`}>{title}</span>
 				) : (
@@ -87,5 +109,5 @@ export function QuestionCard({ position, topics, title, state, footer, onChoose,
 			</li>
 		);
 	}
-	return <li className={`${CARD} border border-line ${taken ? 'border-dashed' : 'bg-surface'}`}>{body}</li>;
+	return <li className={`${CARD} border ${tone ? TONE[tone] : `border-line ${taken ? 'border-dashed' : 'bg-surface'}`}`}>{body}</li>;
 }

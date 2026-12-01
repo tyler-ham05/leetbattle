@@ -10,6 +10,8 @@ import { fakeUser } from './helpers';
 const mocks = vi.hoisted(() => ({ useQueueSocket: vi.fn(), push: vi.fn() }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, replace: vi.fn() }) }));
+// Match screens: the seat rank look-up is faked, so no test reaches AuthService.
+vi.mock('../app/ladder/player-ranks', () => ({ usePlayerRanks: () => ({}) }));
 vi.mock('../app/login/context', () => ({ useAuth: () => ({ user: fakeUser, isLoading: false }) }));
 vi.mock('../app/ladder/socket-context', async (importOriginal) => ({
 	...(await importOriginal<typeof import('../app/ladder/socket-context')>()),
@@ -60,23 +62,23 @@ describe('US-10-T-10 Ladder hands over to the match-start screen', () => {
 
 	it('US-10-T-10 shows the match-start screen shortly after the match is found', () => {
 		renderMatched();
-		// The button nods "MATCH FOUND" for 600 ms first.
-		advance(600);
+		// The button nods "MATCH FOUND" for 1.2 s first (match screens: it was 600 ms).
+		advance(1200);
 
 		expect(screen.getByTestId('match-start')).toBeTruthy();
 	});
 
 	it('US-10-T-10 stays on the Ladder while the match-start screen plays', () => {
 		renderMatched();
-		advance(3300);
+		advance(3900);
 
 		expect(mocks.push).not.toHaveBeenCalled();
 	});
 
 	it('US-10-T-10 opens the game when the match-start screen ends', () => {
 		renderMatched();
-		// 600 ms of MATCH FOUND, then 2.8 s of the screen.
-		advance(3400);
+		// 1.2 s of MATCH FOUND, then 2.8 s of the screen.
+		advance(4000);
 
 		expect(mocks.push).toHaveBeenCalledWith('/game/game-1');
 	});
