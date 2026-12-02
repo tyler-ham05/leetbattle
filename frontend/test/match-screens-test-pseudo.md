@@ -69,3 +69,12 @@
 - The "v" should never be nudged
 - Once the size is shown, the digits should sit at their nudge (not at none), and the CSS should use the nudge
 - With reduced motion, the digits should still sit at their nudge (just without sliding there)
+
+## Ban screen: the questions first, a shorter vote
+(The ban is the first thing a player does in a match, so it leads the page: "Ban a question" is the page's heading with its clock beside it, the questions come right under it, and the two teams follow. The vote lasts 15 seconds, not 30.)
+- While banning, the page's heading should read "Ban a question"
+- While banning, the vote clock ("Votes close in") should sit in the heading's row
+- While banning, there should be only one "Ban a question" heading (the ban screen doesn't repeat it)
+- While banning, the questions should come before the teams on the page
+- Outside the ban (while players are still connecting), the heading should read "Match" (in play there's no page heading: it's the editor)
+- On its own (no page heading around it), the ban screen should still show its "Ban a question" heading

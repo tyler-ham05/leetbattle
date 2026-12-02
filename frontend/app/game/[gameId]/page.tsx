@@ -310,7 +310,8 @@ function GameContent() {
 				<div className="mx-auto flex max-w-[1040px] flex-col gap-8">
 					<div className="flex flex-wrap items-end justify-between gap-4">
 						<div className="flex flex-col gap-2">
-							<h1 className="text-4xl font-extrabold leading-[1.05] tracking-[-0.035em]">Match</h1>
+							{/* During the ban the page's heading is the ban itself, with its clock beside it. */}
+							<h1 className="text-4xl font-extrabold leading-[1.05] tracking-[-0.035em]">{banning ? 'Ban a question' : 'Match'}</h1>
 						</div>
 						{joined && (
 							<div className="flex items-center gap-6">
@@ -337,14 +338,15 @@ function GameContent() {
 								</p>
 							)}
 
+							{/* The questions to ban come first, the teams under them. */}
+							{banning && <BanScreen problems={game.problemPool} bans={game.bans} myTeam={myTeam} onVote={ban} headless />}
+
 							<div className="grid gap-5 md:grid-cols-2">
 								{/* The player's own team first, in the primary color (US-5-T-22). */}
 								{teamsFor(myTeam).map((team) => (
 									<Roster key={team.id} team={team} players={game.players.filter((player) => player.team === team.id)} userId={user?.id} />
 								))}
 							</div>
-
-							{banning && <BanScreen problems={game.problemPool} bans={game.bans} myTeam={myTeam} onVote={ban} />}
 
 							{picking && myTeam && (
 								<PickScreen
