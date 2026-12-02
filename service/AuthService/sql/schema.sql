@@ -67,7 +67,6 @@ DELETE FROM match_history AS later USING match_history AS first
   WHERE later.user_id = first.user_id AND later.game_id = first.game_id AND later.id > first.id;
 CREATE UNIQUE INDEX IF NOT EXISTS match_history_user_game ON match_history (user_id, game_id);
 
--- Draws were removed (level scores at time go to the team that got there
--- first; a 0-0 is a no contest that isn't rated). A database from before that
--- is brought up to date by src/no-draws.ts when AuthService starts, not here:
--- seed-demo and the tests re-run this file, and it must never reset records.
+-- US-7-T-4: draws are back. A database from before that (no games_drawn, or a
+-- result check without 'D') is brought up to date by src/prepare-db.ts when
+-- AuthService starts. Nothing here or there ever deletes a draw or resets a record.
