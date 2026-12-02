@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { NextFunction, Request, Response } from 'express';
 import type { PoolClient } from 'pg';
 import { pool } from './db';
@@ -38,6 +38,8 @@ interface UserRow {
 	games_played: number | null;
 	games_won: number | null;
 	games_lost: number;
+	// US-7-T-4: added by prepareDatabase on a database from before it.
+	games_drawn?: number;
 	icon: string;
 	description: string;
 	picture: Buffer | null;
@@ -46,7 +48,7 @@ interface UserRow {
 
 interface MatchRow {
 	game_id: string;
-	result: 'W' | 'L';
+	result: 'W' | 'L' | 'D';
 	change: number;
 	rating_after: number;
 	team_size: number;
@@ -93,6 +95,7 @@ async function toPublicProfile(user: UserRow) {
 		nextLeague: nextLeagueFor(user.rating),
 		wins: user.games_won ?? 0,
 		losses: user.games_lost,
+		draws: user.games_drawn ?? 0,
 		recentMatches: await recentMatchesOf(user.id),
 	};
 }
@@ -376,31 +379,35 @@ export async function resetPassword(req: Request, res: Response, next: NextFunct
 interface ReportedPlayer {
 	userId: string;
 	team: TeamId;
+	partyId?: string;
 }
 
 const isTeam = (value: unknown): value is TeamId => value === 'a' || value === 'b';
+// A ladder party's id (US-7-T-4): optional, and text when given.
+const isPartyId = (value: unknown) => value === undefined || (typeof value === 'string' && value.length > 0 && value.length <= 64);
 const isUuid = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
 // US-7-T-1: GameService reports a finished match. Every player's new rating
 // is worked out from the ratings before the match, then all of them (and
-// their win/loss records) are saved together in one transaction. There are
-// no draws: GameService only reports matches with a winner.
+// their win/loss/draw records) are saved together in one transaction. A draw
+// has winner null (US-7-T-4 brought draws back). Party members carry a partyId,
+// so their party counts at its MMR in their team's rating.
 // A match is only ever rated once: a report listing a player twice is refused,
 // and players already recorded for the gameId (a retry, or endGame racing
 // with itself) are skipped, so a repeat report changes nothing.
 export async function reportMatchResult(req: Request, res: Response, next: NextFunction) {
 	const { gameId, winner, players } = req.body ?? {};
 	const valid = typeof gameId === 'string'
-		&& isTeam(winner)
+		&& (winner === null || isTeam(winner))
 		&& Array.isArray(players) && players.length > 0
-		&& players.every((player: ReportedPlayer) => isUuid(player?.userId) && isTeam(player?.team))
+		&& players.every((player: ReportedPlayer) => isUuid(player?.userId) && isTeam(player?.team) && isPartyId(player?.partyId))
 		// Both teams need players, or the opponents' average rating is 0/0.
 		&& players.some((player: ReportedPlayer) => player.team === 'a')
 		&& players.some((player: ReportedPlayer) => player.team === 'b')
 		// Each player once: listed twice, they'd be rated twice.
 		&& new Set(players.map((player: ReportedPlayer) => player.userId)).size === players.length;
 	if (!valid) {
-		res.status(400).json({ error: 'gameId, winner (a or b) and players are required' });
+		res.status(400).json({ error: 'gameId, winner (a, b or null) and players are required' });
 		return;
 	}
 	const reported = players as ReportedPlayer[];
@@ -438,24 +445,84 @@ export async function reportMatchResult(req: Request, res: Response, next: NextF
 		).filter((change) => ratings.has(change.userId) && !alreadyRated.has(change.userId));
 		for (const change of changes) {
 			const team = teams.get(change.userId);
-			const won = team === winner;
+			const result = winner === null ? 'D' : team === winner ? 'W' : 'L';
 			await client.query(
 				`UPDATE users SET rating = $2,
 				   games_played = COALESCE(games_played, 0) + 1,
 				   games_won = COALESCE(games_won, 0) + $3,
-				   games_lost = games_lost + $4
+				   games_lost = games_lost + $4,
+				   games_drawn = games_drawn + $5
 				 WHERE id = $1`,
-				[change.userId, change.newRating, won ? 1 : 0, won ? 0 : 1],
+				[change.userId, change.newRating, result === 'W' ? 1 : 0, result === 'L' ? 1 : 0, result === 'D' ? 1 : 0],
 			);
 			// US-7-T-5: the match as this player saw it, for their rating chart.
 			await client.query(
 				`INSERT INTO match_history (user_id, game_id, result, change, rating_after, team_size)
 				 VALUES ($1, $2, $3, $4, $5, $6)`,
-				[change.userId, gameId, won ? 'W' : 'L', change.change, change.newRating, teamSize(team)],
+				[change.userId, gameId, result, change.change, change.newRating, teamSize(team)],
 			);
 		}
 		await client.query('COMMIT');
 		res.json({ players: changes });
+	} catch (err) {
+		await client.query('ROLLBACK');
+		next(err);
+	} finally {
+		client.release();
+	}
+}
+
+// DEV ONLY: a demo match for the signed-in player, so matchmaking can be tested
+// locally without playing games (the profile's Win / Lose demo panel). It is a
+// real rated 1v1 against an opponent at the player's own rating, saved like
+// any match: rating, record and match history. It only exists when
+// DEV_TOOLS=true; every deployed AuthService leaves that unset, so there it
+// answers 404 and changes nothing.
+export async function demoMatch(req: AuthedRequest, res: Response, next: NextFunction) {
+	if (process.env.DEV_TOOLS !== 'true') {
+		res.status(404).json({ error: 'not found' });
+		return;
+	}
+	const { won } = req.body ?? {};
+	if (typeof won !== 'boolean') {
+		res.status(400).json({ error: 'won (true or false) is required' });
+		return;
+	}
+	let client: PoolClient;
+	try {
+		client = await pool.connect();
+	} catch (err) {
+		next(err);
+		return;
+	}
+	try {
+		await client.query('BEGIN');
+		const found = await client.query<{ rating: number }>('SELECT rating FROM users WHERE id = $1 FOR UPDATE', [req.userId]);
+		if (!found.rows[0]) {
+			await client.query('ROLLBACK');
+			res.status(401).json({ error: 'not authenticated' });
+			return;
+		}
+		const rating = found.rows[0].rating;
+		const [change] = rateMatch([
+			{ userId: String(req.userId), team: 'a', rating },
+			{ userId: 'demo-opponent', team: 'b', rating },
+		], won ? 'a' : 'b');
+		const updated = await client.query<UserRow>(
+			`UPDATE users SET rating = $2,
+			   games_played = COALESCE(games_played, 0) + 1,
+			   games_won = COALESCE(games_won, 0) + $3,
+			   games_lost = games_lost + $4
+			 WHERE id = $1 RETURNING *`,
+			[req.userId, change.newRating, won ? 1 : 0, won ? 0 : 1],
+		);
+		await client.query(
+			`INSERT INTO match_history (user_id, game_id, result, change, rating_after, team_size)
+			 VALUES ($1, $2, $3, $4, $5, 1)`,
+			[req.userId, `demo-${randomUUID()}`, won ? 'W' : 'L', change.change, change.newRating],
+		);
+		await client.query('COMMIT');
+		res.json({ user: await toPublicUser(updated.rows[0]) });
 	} catch (err) {
 		await client.query('ROLLBACK');
 		next(err);

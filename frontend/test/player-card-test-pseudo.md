@@ -145,9 +145,12 @@
 - With NODE_ENV "production", there should be no Demo panel
 - With NODE_ENV stubbed to "development", the own profile should show the Demo panel
 - Another player's profile should never show the Demo panel, even in development
-- The panel should say "Local only, nothing is saved"
-- Win should raise the shown rating (684 becomes 698 to 702)
-- Win should not call any AuthAPIService method
+- The panel should say "Saved to your account (dev only)" (it now changes the real rating, to test matchmaking)
+- Win should record a demo win with AuthService (POST /dev/demo-match, won true)
+- Lose should record a demo loss (won false)
+- After a demo match, the page should reload the account (GET /me)
+- If AuthService refuses the demo match (DEV_TOOLS off), the panel should say to set DEV_TOOLS=true
+- Win should raise the shown rating (684 becomes 700: a rated 1v1 against an equal opponent is +16)
 - Lose should lower the shown rating
 - Win should add one win to the Wins stat's detail ("of 45 matches")
 - Win should add a match to the Last 10 matches chart

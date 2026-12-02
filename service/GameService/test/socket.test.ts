@@ -55,9 +55,8 @@
 // Game should decide the winner when time runs out
 //  - When team a has the higher score, team a should win
 //  - When team b has the higher score, team b should win
-//  - When the scores are level, the team that reached its score first should win
-//    (draws were removed): a 0-0, or two teams that reached it at the same
-//    moment, is a "no contest" with no winner
+//  - When the scores are level (0-0 included), the game should be a draw (US-7-T-4
+//    brought draws back, replacing the "reached it first" tiebreak and the no contest)
 // Game should still finish when saving its end fails
 //  - When the database can't save the end of the game, the players should still receive the result
 //
@@ -101,7 +100,7 @@ import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
 import { gameServer, request, socketUrl } from './setup';
 import { pool } from '../src/db';
-import { pickLimit, pointsForSubmission, reportMatchResult, resultOnTime } from '../src/server';
+import { matchResultReport, pickLimit, pointsForSubmission, reportMatchResult, resultOnTime } from '../src/server';
 import { findGame } from '../src/service';
 import { FAKE_GRADING_MS, fakeCodeServiceFetch, fakeTags, sixReadyPlayers } from './fixtures';
 import type { ReadyPlayer } from './fixtures';
@@ -818,47 +817,43 @@ describe('result when time runs out', () => {
 		expect(resultOnTime({ a: 0, b: 2 })).toEqual({ winner: 'b', reason: 'time' });
 	});
 
-	// Draws were removed: level scores go to the team that got there first.
-	// `reachedAt` is when each team's score last went up (ms).
-	it('gives level scores to team a when it reached its score first', () => {
-		expect(resultOnTime({ a: 300, b: 300 }, { a: 1_000, b: 2_000 })).toEqual({ winner: 'a', reason: 'time' });
+	// US-7-T-4: draws are back. Level scores at time are a draw, 0-0 included.
+	it('calls a draw when the scores are level', () => {
+		expect(resultOnTime({ a: 300, b: 300 })).toEqual({ winner: null, reason: 'time' });
 	});
 
-	it('gives level scores to team b when it reached its score first', () => {
-		expect(resultOnTime({ a: 300, b: 300 }, { a: 2_000, b: 1_000 })).toEqual({ winner: 'b', reason: 'time' });
-	});
-
-	it('calls a 0-0 a no contest', () => {
-		expect(resultOnTime({ a: 0, b: 0 }, { a: null, b: null })).toEqual({ winner: null, reason: 'no-contest' });
-	});
-
-	it('calls level scores reached at the same moment a no contest', () => {
-		expect(resultOnTime({ a: 150, b: 150 }, { a: 1_000, b: 1_000 })).toEqual({ winner: null, reason: 'no-contest' });
+	it('calls a 0-0 a draw', () => {
+		expect(resultOnTime({ a: 0, b: 0 })).toEqual({ winner: null, reason: 'time' });
 	});
 });
 
-// The tiebreak needs to know when each team's score last went up.
-describe('when a team reached its score', () => {
-	it('records when a team\'s score goes up', async () => {
-		const { game, sockets, pool } = await playingGame(1, 1);
-		await submit(sockets[0], pool[0].questionId, 'correct');
-		expect(typeof findGame(game.gameId)?.reachedAt.a).toBe('number');
+// US-7-T-4: QueueService says which players are in a party when it creates the
+// game, and the match report passes that on so AuthService rates the party.
+describe('players\' parties', () => {
+	it('keeps each player\'s party when the game is created', async () => {
+		const roster = sixReadyPlayers().slice(0, 4).map((player, i) => ({ ...player, team: (i < 2 ? 'a' : 'b') as 'a' | 'b', ...(i < 2 ? { partyId: 'party-1' } : {}) }));
+		const res = await request.put('/game').send({ players: roster });
+		expect(findGame(res.body.gameId)?.players.get(roster[0].userId)?.partyId).toBe('party-1');
 	});
 
-	// PR #214 review: the time the team submitted, not when grading finished, so
-	// CodeService's speed can't decide a tie. The fake grader takes FAKE_GRADING_MS.
-	it('records the time the team submitted, not when grading finished', async () => {
-		const { game, sockets, pool } = await playingGame(1, 1);
-		const sentAt = Date.now();
-		await submit(sockets[0], pool[0].questionId, 'correct');
-		expect((findGame(game.gameId)?.reachedAt.a ?? Infinity) - sentAt).toBeLessThan(FAKE_GRADING_MS);
+	it('keeps no party for a solo player', async () => {
+		const roster = sixReadyPlayers().slice(0, 2).map((player, i) => ({ ...player, team: (i < 1 ? 'a' : 'b') as 'a' | 'b' }));
+		const res = await request.put('/game').send({ players: roster });
+		expect(findGame(res.body.gameId)?.players.get(roster[0].userId)?.partyId).toBeUndefined();
 	});
 
-	it('records nothing for a submission that adds no points', async () => {
-		const { game, sockets, pool } = await playingGame(1, 1);
-		// Passes none of the test cases (see test/fixtures.ts), so it's worth 0 points.
-		await submit(sockets[0], pool[0].questionId, 'partial:0/3');
-		expect(findGame(game.gameId)?.reachedAt.a).toBeNull();
+	it('refuses a party id that isn\'t text', async () => {
+		const roster = sixReadyPlayers().slice(0, 2).map((player, i) => ({ ...player, team: (i < 1 ? 'a' : 'b') as 'a' | 'b', partyId: 7 }));
+		const res = await request.put('/game').send({ players: roster });
+		expect(res.status).toBe(400);
+	});
+
+	it('names each player\'s party in the match report', () => {
+		const game = { gameId: 'party-game', players: new Map([['u1', { userId: 'u1', team: 'a', partyId: 'party-1' }], ['u2', { userId: 'u2', team: 'b' }]]) };
+		expect(matchResultReport(game as never, { winner: 'a', reason: 'time' }).players).toEqual([
+			{ userId: 'u1', team: 'a', partyId: 'party-1' },
+			{ userId: 'u2', team: 'b' },
+		]);
 	});
 });
 
@@ -1637,7 +1632,7 @@ describe('deselecting a pick (US-8-2)', () => {
 	//  - The report should name the winning team ("a" or "b")
 	//  - The report should list every player on the roster with their team
 	//  - A player who left mid-match should still be listed in the report
-	//  - A no contest (a 0-0 at time) should not be reported, so nobody's rating or record changes
+	//  - A draw (level scores at time, US-7-T-4) should be reported with winner null
 	// A failed report doesn't break the match
 	//  - When AuthService answers with an error, the players should still receive "game:ended"
 	//  - When AuthService can't be reached, the players should still receive "game:ended"
@@ -1732,16 +1727,10 @@ describe('deselecting a pick (US-8-2)', () => {
 
 		// A match only ends on time after 20 minutes, so the report is built directly
 		// from a finished game here.
-		it('does not report a no contest to AuthService', async () => {
-			const game = { gameId: 'no-contest-game', players: new Map([['u1', { userId: 'u1', team: 'a' }], ['u2', { userId: 'u2', team: 'b' }]]) };
-			await reportMatchResult(game as never, { winner: null, reason: 'no-contest' });
-			expect(reportsFor('no-contest-game').length).toBe(0);
-		});
-
-		it('still reports a match decided by the tiebreak', async () => {
-			const game = { gameId: 'tiebreak-game', players: new Map([['u1', { userId: 'u1', team: 'a' }], ['u2', { userId: 'u2', team: 'b' }]]) };
-			await reportMatchResult(game as never, resultOnTime({ a: 150, b: 150 }, { a: 1_000, b: 2_000 }));
-			expect(reportsFor('tiebreak-game').length).toBe(1);
+		it('reports a draw to AuthService with winner null', async () => {
+			const game = { gameId: 'drawn-game', players: new Map([['u1', { userId: 'u1', team: 'a' }], ['u2', { userId: 'u2', team: 'b' }]]) };
+			await reportMatchResult(game as never, resultOnTime({ a: 150, b: 150 }));
+			expect((await reportFor('drawn-game')).body.winner).toBeNull();
 		});
 
 		it('US-7-T-1 still ends the match for the players when AuthService answers with an error', async () => {
