@@ -43,6 +43,8 @@ const readyPlayerSchema = z.object({
 	userId: z.uuid(),
 	displayName: z.string().trim().min(1).max(24),
 	team: z.enum(['a', 'b']),
+	// US-7-T-4: set by QueueService for party members (the same id across one party).
+	partyId: z.string().min(1).max(64).optional(),
 });
 
 // The lobby host picks 1v1, 2v2 or 3v3, so a match is 2 to 6 players with
@@ -103,6 +105,7 @@ export interface GamePlayerState {
 	team: TeamId;
 	connected: boolean;
 	left: boolean; // dropped and didn't reconnect within the window (see src/server.ts)
+	partyId?: string; // US-7-T-4: the player's ladder party, if any
 }
 
 // waiting: created, waiting for players to connect (the clock hasn't started)
@@ -147,8 +150,6 @@ export interface GameState {
 	workspaces: Map<string, Map<number, Workspace>>; // userId -> questionId -> workspace
 	forfeitVotes: Record<TeamId, Set<string>>; // userIds on each team who chose to forfeit
 	solved: Record<TeamId, Set<string>>; // task_ids each team has had accepted
-	// When each team's score last went up (ms), for the tiebreak at time; null until it scores.
-	reachedAt: Record<TeamId, number | null>;
 	// The best points a team has reached on each problem (see pointsForSubmission
 	// in src/server.ts): resubmitting only raises the team's score if it beats this.
 	bestScore: Record<TeamId, Map<string, number>>; // task_id -> points
@@ -400,7 +401,6 @@ export async function createGame(req: Request, res: Response, next: NextFunction
 			workspaces: new Map(),
 			forfeitVotes: { a: new Set(), b: new Set() },
 			solved: { a: new Set(), b: new Set() },
-			reachedAt: { a: null, b: null },
 			bestScore: { a: new Map(), b: new Map() },
 			bestTests: { a: new Map(), b: new Map() },
 			submitting: { a: false, b: false },

@@ -32,9 +32,15 @@ export interface GamePlayer {
 	userId: string;
 	displayName: string;
 	team: 'a' | 'b';
+	// US-7-T-4: set for party members (the same id across one party).
+	partyId?: string;
 }
 
 export const GAME_SERVICE_URL = 'http://localhost:4004';
+// US-7-T-4: QueueService reads each player's rating from AuthService when they
+// join a queue. AuthService is never started either: authServiceFetch answers
+// GET /users/:id from `ratings` (everyone is 50, Bronze I, unless a test says).
+export const AUTH_SERVICE_URL = 'http://localhost:4002';
 export const LOBBY_SERVICE_URL = 'http://localhost:4003';
 const SECRET = 'local-test-secret-'.padEnd(64, 'x');
 
@@ -47,6 +53,26 @@ const latestParties = new Map<Socket, { partyId: string; members: { userId: stri
 let gameCount = 0;
 
 export let gameServiceFetch: Mock;
+export let authServiceFetch: Mock;
+const ratings = new Map<string, { rating: number; league: string }>();
+let authServiceUp = true;
+
+// Sets the rating (and league) AuthService reports for a player.
+export function setRating(userId: string, rating: number, league: string): void {
+	ratings.set(userId, { rating, league });
+}
+
+// Makes every later GET /users/:id fail, as if AuthService were down.
+export function authServiceDown(): void {
+	authServiceUp = false;
+}
+
+function answerAuthService(url: string): Promise<Response> {
+	if (!authServiceUp) return Promise.reject(new Error('connect ECONNREFUSED'));
+	const userId = decodeURIComponent(url.split('/users/')[1] ?? '');
+	const { rating, league } = ratings.get(userId) ?? { rating: 50, league: 'Bronze I' };
+	return Promise.resolve(gameServiceResponse(200, { user: { id: userId, rating, league } }));
+}
 
 export function gameServiceResponse(status: number, body: unknown): Response {
 	return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -60,7 +86,7 @@ export function createdGame(): Promise<Response> {
 type ServiceOptions = NonNullable<Parameters<typeof createQueueService>[0]>;
 
 async function startQueueService(options: ServiceOptions = {}): Promise<void> {
-	queueService = createQueueService({ origins: ['http://localhost:3000'], gameServiceUrl: GAME_SERVICE_URL, ...options });
+	queueService = createQueueService({ origins: ['http://localhost:3000'], gameServiceUrl: GAME_SERVICE_URL, authServiceUrl: AUTH_SERVICE_URL, ...options });
 	await new Promise<void>((resolve) => queueService.httpServer.listen(0, '127.0.0.1', resolve));
 	const address = queueService.httpServer.address();
 	if (!address || typeof address === 'string') throw new Error('Queue test server did not bind a TCP port.');
@@ -73,8 +99,14 @@ beforeEach(async () => {
 	latestParties.clear();
 	gameCount = 0;
 	process.env.SECRET = SECRET;
+	ratings.clear();
+	authServiceUp = true;
 	gameServiceFetch = vi.fn(createdGame);
-	vi.stubGlobal('fetch', gameServiceFetch);
+	authServiceFetch = vi.fn((url: string) => answerAuthService(url));
+	// AuthService calls go to authServiceFetch; everything else is GameService.
+	vi.stubGlobal('fetch', (url: string | URL, init?: RequestInit) => (String(url).startsWith(AUTH_SERVICE_URL)
+		? authServiceFetch(String(url), init)
+		: gameServiceFetch(url, init)));
 	await startQueueService();
 });
 

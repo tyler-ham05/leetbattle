@@ -5,7 +5,8 @@
 //
 // No test reaches AuthService: the auth context (GET /me) is a fake that
 // hands back `mocks.user`, and AuthAPIService is a class whose calls are
-// vi.fn()s, so a test can check the demo panel never calls any of them.
+// vi.fn()s. The demo panel's Win / Lose now records a real demo match
+// (POST /dev/demo-match); mocks.demoMatch answers the way AuthService does.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -34,8 +35,8 @@ const tenMatches = Array.from({ length: 10 }, (_, i) => ({
 const goldUser = {
 	...fakeUser,
 	rating: 684, league: 'Gold I', leagueMin: 600, nextLeague: { name: 'Gold II', at: 700 } as { name: string; at: number } | null,
-	// 44 matches: there are no draws, so wins and losses make up all of them.
-	wins: 24, losses: 20,
+	// 44 matches: 24 wins, 17 losses and 3 draws.
+	wins: 24, losses: 17, draws: 3,
 	icon: 'katana', description: '', picture: null as string | null,
 	recentMatches: fiveMatches as unknown[] | undefined,
 };
@@ -56,6 +57,7 @@ const mocks = vi.hoisted(() => ({
 	updateProfile: vi.fn(),
 	setPicture: vi.fn(),
 	removePicture: vi.fn(),
+	demoMatch: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -72,12 +74,13 @@ vi.mock('../app/login/controller', () => ({
 		updateProfile = mocks.updateProfile;
 		setPicture = mocks.setPicture;
 		removePicture = mocks.removePicture;
+		demoMatch = mocks.demoMatch;
 	},
 }));
 
 import ProfilePage from '../app/profile/page';
 import OtherProfilePage from '../app/profile/[id]/page';
-import { demoLeagueFor } from '../app/profile/components/demo-leagues';
+import { leagueFor } from '../app/_shared/leagues';
 
 // Signs in as `overrides` on top of the Gold I player and opens /profile.
 function openOwn(overrides: Partial<typeof goldUser> = {}) {
@@ -92,10 +95,27 @@ const matches = () => within(section()).getAllByRole('listitem');
 const shownRating = () => Number(screen.getByText(/^Rating \d+$/).textContent?.replace('Rating ', ''));
 const demoPanel = () => screen.queryByRole('group', { name: 'Demo' });
 
+// What AuthService's POST /dev/demo-match answers: a rated 1v1 against an equal
+// opponent (±16), one more win or loss, and the match on the chart.
+function answerDemoMatch(won: boolean) {
+	const user = mocks.user as typeof goldUser;
+	const rating = (user.rating ?? 0) + (won ? 16 : -16);
+	const match = { result: won ? 'W' : 'L', change: won ? 16 : -16, ratingAfter: rating, teamSize: 1, playedAt: daysAgo(0) };
+	return Promise.resolve({
+		...user,
+		...leagueFor(rating),
+		rating,
+		wins: (user.wins ?? 0) + (won ? 1 : 0),
+		losses: (user.losses ?? 0) + (won ? 0 : 1),
+		recentMatches: [...(user.recentMatches ?? []), match].slice(-10),
+	});
+}
+
 beforeEach(() => {
 	vi.clearAllMocks();
 	mocks.params = { id: 'u2' };
 	mocks.getUser.mockResolvedValue(grace);
+	mocks.demoMatch.mockImplementation(answerDemoMatch);
 });
 afterEach(() => {
 	cleanup();
@@ -117,6 +137,11 @@ describe('US-7-T-5 last 10 matches: the header', () => {
 	it('US-7-T-5 reads a single loss as "1 loss in a row"', () => {
 		openOwn({ recentMatches: [...fiveMatches, { result: 'L', change: -15, ratingAfter: 669, teamSize: 1, playedAt: daysAgo(0) }] });
 		expect(screen.getByTestId('form-streak').textContent).toBe('1 loss in a row');
+	});
+
+	it('US-7-T-5 reads a draw last as "Last match a draw"', () => {
+		openOwn({ recentMatches: [...fiveMatches, { result: 'D', change: 0, ratingAfter: 684, teamSize: 1, playedAt: daysAgo(0) }] });
+		expect(screen.getByTestId('form-streak').textContent).toBe('Last match a draw');
 	});
 
 	// +16 −15 +20 +25 +16 = +62.
@@ -144,6 +169,11 @@ describe('US-7-T-5 last 10 matches: the rating line', () => {
 	it('US-7-T-5 colours a loss\'s segment as a loss', () => {
 		const { container } = openOwn();
 		expect(segments(container)[1].classList.contains('L')).toBe(true);
+	});
+
+	it('US-7-T-5 colours a draw\'s segment as a draw', () => {
+		const { container } = openOwn({ recentMatches: [{ result: 'D', change: 0, ratingAfter: 684, teamSize: 1, playedAt: daysAgo(0) }] });
+		expect(segments(container)[0].classList.contains('D')).toBe(true);
 	});
 
 	it('US-7-T-5 colours a win\'s segment as a win', () => {
@@ -287,23 +317,42 @@ describe('US-7-T-5 demo panel (development only)', () => {
 		expect(demoPanel()).toBeNull();
 	});
 
-	it('US-7-T-5 says the demo is local only', () => {
+	// Demo matches now change the real rating, so matchmaking can be tested.
+	it('says the demo matches are saved to your account', () => {
 		openDev();
-		expect(within(demoPanel() as HTMLElement).getByText('Local only, nothing is saved')).toBeTruthy();
+		expect(within(demoPanel() as HTMLElement).getByText('Saved to your account (dev only)')).toBeTruthy();
 	});
 
-	// A win is worth a random 14 to 18.
-	it('US-7-T-5 raises the shown rating on Win', async () => {
+	it('records a demo win with AuthService on Win', async () => {
+		openDev();
+		await press('Win');
+		expect(mocks.demoMatch).toHaveBeenCalledWith(true);
+	});
+
+	it('records a demo loss with AuthService on Lose', async () => {
+		openDev();
+		await press('Lose');
+		expect(mocks.demoMatch).toHaveBeenCalledWith(false);
+	});
+
+	// Once on opening the page, and again after the demo match.
+	it('reloads your account after a demo match', async () => {
+		openDev();
+		await press('Win');
+		expect(mocks.refresh).toHaveBeenCalledTimes(2);
+	});
+
+	it('says how to turn demo matches on when AuthService refuses one', async () => {
+		mocks.demoMatch.mockRejectedValue(new Error('not found'));
+		openDev();
+		await press('Win');
+		expect(within(demoPanel() as HTMLElement).getByRole('alert').textContent).toContain('DEV_TOOLS=true');
+	});
+
+	it('raises the shown rating on Win', async () => {
 		openDev();
 		await press('Win');
 		expect(shownRating()).toBeGreaterThan(684);
-	});
-
-	it('US-7-T-5 calls no AuthService method on Win', async () => {
-		openDev();
-		await press('Win');
-		const calls = [mocks.getUser, mocks.updateProfile, mocks.setPicture, mocks.removePicture].map((m) => m.mock.calls.length);
-		expect(calls).toEqual([0, 0, 0, 0]);
 	});
 
 	it('US-7-T-5 lowers the shown rating on Lose', async () => {
@@ -331,7 +380,7 @@ describe('US-7-T-5 demo panel (development only)', () => {
 		expect(matches()).toHaveLength(10);
 	});
 
-	// 695 plus at least 14 crosses Gold II at 700.
+	// 695 plus 16 crosses Gold II at 700.
 	it('US-7-T-5 shows "Promoted Gold II" when a win crosses into Gold II', async () => {
 		openDev({ rating: 695 });
 		await press('Win');
@@ -344,7 +393,7 @@ describe('US-7-T-5 demo panel (development only)', () => {
 		expect(container.querySelector('.lb-pc-league-name .lb-pc-peel')).not.toBeNull();
 	});
 
-	// 602 minus at least 14 drops below Gold I's 600, into Silver III.
+	// 602 minus 16 drops below Gold I's 600, into Silver III.
 	it('US-7-T-5 shakes the league name into Silver III on a demotion', async () => {
 		const { container } = openDev({ rating: 602 });
 		await press('Lose');
@@ -354,7 +403,7 @@ describe('US-7-T-5 demo panel (development only)', () => {
 	it('US-7-T-5 floats the rating change by the rating', async () => {
 		const { container } = openDev();
 		await press('Win');
-		expect(container.querySelector('.lb-pc-delta')?.textContent).toMatch(/^\+1[4-8]$/);
+		expect(container.querySelector('.lb-pc-delta')?.textContent).toBe('+16');
 	});
 
 	// Gold II is the 8th of 13 leagues: 7 / 12.
@@ -365,18 +414,18 @@ describe('US-7-T-5 demo panel (development only)', () => {
 	});
 });
 
-describe('US-7-T-5 demo league table (mirrors AuthService)', () => {
+describe('US-7-T-5 the league table (mirrors AuthService)', () => {
 	it('US-7-T-5 puts a rating of 1 in Bronze I', () => {
-		expect(demoLeagueFor(1).league).toBe('Bronze I');
+		expect(leagueFor(1).league).toBe('Bronze I');
 	});
 
 	it('US-7-T-5 starts Gold II at 700, with Gold III next at 800', () => {
-		expect(demoLeagueFor(700)).toEqual({ league: 'Gold II', leagueMin: 700, nextLeague: { name: 'Gold III', at: 800 } });
+		expect(leagueFor(700)).toEqual({ league: 'Gold II', leagueMin: 700, nextLeague: { name: 'Gold III', at: 800 } });
 	});
 
 	// Rank emblems: Diamond is now the top league, above Platinum.
 	it('US-7-T-5 has nothing above Diamond', () => {
-		expect(demoLeagueFor(2500)).toEqual({ league: 'Diamond', leagueMin: 2000, nextLeague: null });
+		expect(leagueFor(2500)).toEqual({ league: 'Diamond', leagueMin: 2000, nextLeague: null });
 	});
 });
 

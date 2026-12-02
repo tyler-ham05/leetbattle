@@ -7,7 +7,7 @@
 //  - The profile page should show the player's rating (e.g. "432")
 //  - The profile page should show the player's number of wins
 //  - The profile page should show the player's number of losses
-//  - The profile page should show no Draws stat (draws were removed), and count matches as wins + losses
+//  - The profile page should show the player's number of draws (US-7-T-4 brought draws back), and count matches as wins + losses + draws
 //  - The profile page should show the date the player joined
 //  - Opening the profile page should reload the player's data from GET /me, so a rating changed by a match since the app loaded is shown
 // Getting to the profile page
@@ -19,7 +19,7 @@ import userEvent from '@testing-library/user-event';
 import { fakeUser } from './helpers';
 
 // The signed-in player as GET /me returns them, rating fields included.
-const ratedUser = { ...fakeUser, rating: 432, league: 'Silver II', wins: 7, losses: 3 };
+const ratedUser = { ...fakeUser, rating: 432, league: 'Silver II', wins: 7, losses: 3, draws: 1 };
 
 const mocks = vi.hoisted(() => ({
 	user: null as unknown,
@@ -81,16 +81,14 @@ describe('US-7-T-1 the profile page shows the signed-in player\'s stats', () => 
 		expect(statOf('Losses')).toBe('3');
 	});
 
-	// Draws were removed: no Draws stat on the page or the player card.
-	it('shows no Draws stat', () => {
-		render(<ProfilePage />);
-		expect(screen.queryByText('Draws')).toBeNull();
+	it('US-7-T-1 shows the player\'s draws', () => {
+		expect(statOf('Draws')).toBe('1');
 	});
 
-	it('counts the matches played as wins plus losses', () => {
+	it('counts the matches played as wins plus losses plus draws', () => {
 		render(<ProfilePage />);
-		// 7 wins and 3 losses: both stats say "of 10 matches".
-		expect(screen.getAllByText('of 10 matches').length).toBe(2);
+		// 7 wins, 3 losses and 1 draw: both stats say "of 11 matches".
+		expect(screen.getAllByText('of 11 matches').length).toBe(2);
 	});
 
 	// The signed-in user is loaded once when the app opens; a match played since

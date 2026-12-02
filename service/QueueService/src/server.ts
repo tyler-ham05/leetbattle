@@ -3,6 +3,8 @@ import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import type { Socket } from 'socket.io';
 import { authenticateToken } from './auth';
+import { MAX_TIER_GAP, RATING_WINDOWS, partyMmr, ratingWindow, tierGap } from './matchmaking';
+import type { WindowStep } from './matchmaking';
 
 export type QueueMode = '1v1' | '2v2' | '3v3';
 
@@ -18,6 +20,11 @@ const MAX_PARTY_SIZE = 3;
 const MAX_PICK_TRIES = 20_000;
 // How long a party keeps a member who left the Ladder for their match.
 const PARTY_HOLD_MS = 30 * 60_000;
+// How long to wait for AuthService's rating before refusing the join.
+const RATING_TIMEOUT_MS = 5_000;
+// How often waiting queues are looked at again, so a match is made as soon as
+// the waiting players' rating windows widen enough (US-7-T-4).
+const RECHECK_MS = 1_000;
 
 interface QueuedPlayer {
 	userId: string;
@@ -29,6 +36,14 @@ interface QueueEntry {
 	members: QueuedPlayer[];
 	// Who pressed join; the rest of a party can't queue it elsewhere meanwhile.
 	queuedBy: string;
+	// When it joined (ms): its rating window widens from here (US-7-T-4).
+	joinedAt: number;
+}
+
+// A player's rating and league, from AuthService (US-7-T-4).
+interface Rated {
+	rating: number;
+	league: string;
 }
 
 interface Party {
@@ -40,6 +55,11 @@ interface ServiceOptions {
 	origins?: string[];
 	gameServiceUrl?: string;
 	partyHoldMs?: number;
+	// US-7-T-4: where ratings come from, the window steps and how often waiting
+	// queues are looked at again (tests shorten the steps and the interval).
+	authServiceUrl?: string;
+	ratingWindows?: WindowStep[];
+	recheckMs?: number;
 }
 
 const isQueueMode = (value: unknown): value is QueueMode => typeof value === 'string' && value in TEAM_SIZE;
@@ -51,6 +71,8 @@ export function createQueueService(options: ServiceOptions = {}) {
 		.filter(Boolean);
 	const gameServiceUrl = options.gameServiceUrl ?? process.env.GAME_SERVICE_URL ?? 'http://localhost:4004';
 	const partyHoldMs = options.partyHoldMs ?? PARTY_HOLD_MS;
+	const authServiceUrl = options.authServiceUrl ?? process.env.AUTH_SERVICE_URL ?? 'http://localhost:4002';
+	const ratingWindows = options.ratingWindows ?? RATING_WINDOWS;
 
 	const httpServer = createServer((request, response) => {
 		if (request.url === '/health') {
@@ -75,6 +97,8 @@ export function createQueueService(options: ServiceOptions = {}) {
 	// Party members whose match was just made. Leaving the Ladder for the game
 	// keeps them in their party until the timer runs out or they come back.
 	const held = new Map<string, ReturnType<typeof setTimeout>>();
+	// Each queued player's rating and league, read from AuthService when they join.
+	const ratings = new Map<string, Rated>();
 	// One lock per queue: match attempts for a queue run one after another, so
 	// two attempts can never take the same players. Queues don't wait on each other.
 	const locks: Record<QueueMode, Promise<void>> = { '1v1': Promise.resolve(), '2v2': Promise.resolve(), '3v3': Promise.resolve() };
@@ -164,13 +188,41 @@ export function createQueueService(options: ServiceOptions = {}) {
 		}
 	};
 
+	// Reads each player's rating and league from AuthService, with the joining
+	// player's own login token. Throws if AuthService can't answer for any of them.
+	const loadRatings = async (players: QueuedPlayer[], token: string) => {
+		await Promise.all(players.map(async ({ userId }) => {
+			const response = await fetch(`${authServiceUrl}/users/${encodeURIComponent(userId)}`, {
+				headers: { Authorization: `Bearer ${token}` },
+				signal: AbortSignal.timeout(RATING_TIMEOUT_MS),
+			});
+			if (!response.ok) throw new Error(`AuthService answered ${response.status}`);
+			const { user } = await response.json() as { user: Partial<Rated> };
+			ratings.set(userId, { rating: user.rating ?? 0, league: user.league ?? 'Bronze I' });
+		}));
+	};
+	const ratedOf = (userId: string): Rated => ratings.get(userId) ?? { rating: 0, league: 'Bronze I' };
+	const mmrOf = (entry: QueueEntry) => partyMmr(entry.members.map(({ userId }) => ratedOf(userId).rating));
+	// Two places can share a match when their MMRs are within the wider of their
+	// two windows, and no two of their players are more than two tiers apart.
+	const canShareMatch = (one: QueueEntry, other: QueueEntry, now: number) => {
+		const range = Math.max(ratingWindow(now - one.joinedAt, ratingWindows), ratingWindow(now - other.joinedAt, ratingWindows));
+		if (Math.abs(mmrOf(one) - mmrOf(other)) > range) return false;
+		return one.members.every(({ userId }) => other.members.every((them) => tierGap(ratedOf(userId).league, ratedOf(them.userId).league) <= MAX_TIER_GAP));
+	};
+
 	const startGame = async (mode: QueueMode, entries: QueueEntry[], teams: [QueueEntry[], QueueEntry[]]) => {
 		try {
 			const response = await fetch(`${gameServiceUrl}/game`, {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
-					players: teams.flatMap((team, index) => team.flatMap((entry) => entry.members.map((player) => ({ ...player, team: index === 0 ? 'a' : 'b' })))),
+					// partyId tells AuthService who played as a party (US-7-T-4).
+					players: teams.flatMap((team, index) => team.flatMap((entry) => entry.members.map((player) => ({
+						...player,
+						team: index === 0 ? 'a' : 'b',
+						...(partyOf.has(player.userId) ? { partyId: partyOf.get(player.userId)?.partyId } : {}),
+					})))),
 				}),
 				signal: AbortSignal.timeout(GAME_START_TIMEOUT_MS),
 			});
@@ -217,9 +269,12 @@ export function createQueueService(options: ServiceOptions = {}) {
 	// match whatever order the players joined in, and the first one it finds
 	// uses the players who joined first. (Placing each place on the first team it
 	// fits missed some: solo, solo, pair, pair put both solos on one team.)
+	// US-7-T-4: every place in the match must be able to share it with every
+	// other (rating windows and the tier cap; see canShareMatch).
 	const pickTeams = (mode: QueueMode): [QueueEntry[], QueueEntry[]] | null => {
 		const teamSize = TEAM_SIZE[mode];
 		const queue = queues[mode];
+		const now = Date.now();
 		const teams: [QueueEntry[], QueueEntry[]] = [[], []];
 		const sizes = [0, 0];
 		let tries = 0;
@@ -231,6 +286,7 @@ export function createQueueService(options: ServiceOptions = {}) {
 					// Two teams the same size so far are interchangeable: try only one.
 					if (team === 1 && sizes[0] === sizes[1]) continue;
 					if (sizes[team] + size > teamSize) continue;
+					if (![...teams[0], ...teams[1]].every((chosen) => canShareMatch(chosen, queue[index], now))) continue;
 					tries += 1;
 					teams[team].push(queue[index]);
 					sizes[team] += size;
@@ -265,6 +321,11 @@ export function createQueueService(options: ServiceOptions = {}) {
 
 	const queueError = (socket: Socket, code: string, message: string) => socket.emit('queue:error', { code, message });
 
+	// Windows widen while players wait, so waiting queues are looked at again.
+	const recheck = setInterval(() => {
+		for (const mode of MODES) if (queues[mode].length > 1) matchQueue(mode);
+	}, options.recheckMs ?? RECHECK_MS);
+
 	io.use(async (socket, next) => {
 		try {
 			const user = await authenticateToken(socket.handshake.auth?.token);
@@ -273,6 +334,8 @@ export function createQueueService(options: ServiceOptions = {}) {
 				? requestedName.trim().slice(0, 24)
 				: user.email.split('@')[0].slice(0, 24);
 			socket.data.user = { userId: user.id, displayName } satisfies QueuedPlayer;
+			// Used to read ratings from AuthService as this player (US-7-T-4).
+			socket.data.token = socket.handshake.auth.token as string;
 			next();
 		} catch {
 			next(new Error('unauthorized'));
@@ -289,32 +352,50 @@ export function createQueueService(options: ServiceOptions = {}) {
 		const currentParty = partyOf.get(user.userId);
 		if (currentParty) emitParty(currentParty);
 
+		// Why this player (and their party) can't join `mode` right now, if anything.
+		const joinProblem = (mode: QueueMode): [string, string] | null => {
+			// Their match is being made: they can't be put in a second one.
+			if (matching.has(user.userId)) return ['match-starting', 'Your match is starting.'];
+			if (unitOf(user).length > TEAM_SIZE[mode]) return ['party-too-large', `Your party is too big for the ${mode} queue.`];
+			const entry = entryOf(user.userId);
+			if (entry && entry.queuedBy !== user.userId) return ['party-queued', 'A teammate already has your party in a queue.'];
+			return null;
+		};
+
 		// Joining a different queue moves the player (and their party); joining
-		// their own queue keeps their place.
-		socket.on('queue:join', (mode: unknown) => {
+		// their own queue keeps their place. Ratings are read first (US-7-T-4).
+		socket.on('queue:join', async (mode: unknown) => {
 			if (!isQueueMode(mode)) {
 				queueError(socket, 'invalid-queue', 'Choose the 1v1, 2v2 or 3v3 queue.');
 				return;
 			}
-			// Their match is being made: they can't be put in a second one.
-			if (matching.has(user.userId)) {
-				queueError(socket, 'match-starting', 'Your match is starting.');
-				return;
-			}
-			dropAway(user.userId);
-			const unit = unitOf(user);
-			if (unit.length > TEAM_SIZE[mode]) {
-				queueError(socket, 'party-too-large', `Your party is too big for the ${mode} queue.`);
-				return;
-			}
-			const entry = entryOf(user.userId);
-			if (entry && entry.queuedBy !== user.userId) {
-				queueError(socket, 'party-queued', 'A teammate already has your party in a queue.');
+			if (!matching.has(user.userId)) dropAway(user.userId);
+			const problem = joinProblem(mode);
+			if (problem) {
+				queueError(socket, ...problem);
 				return;
 			}
 			if (queueOf.get(user.userId) !== mode) {
+				try {
+					await loadRatings(unitOf(user), socket.data.token as string);
+				} catch {
+					queueError(socket, 'rating-unavailable', 'Your rating could not be loaded. Try again.');
+					return;
+				}
+				// Things may have changed while AuthService answered.
+				if (socketsByUserId.get(user.userId) !== socket) return;
+				const changed = joinProblem(mode);
+				if (changed) {
+					queueError(socket, ...changed);
+					return;
+				}
+				const unit = unitOf(user);
+				if (!unit.every(({ userId }) => ratings.has(userId))) {
+					queueError(socket, 'rating-unavailable', 'Your rating could not be loaded. Try again.');
+					return;
+				}
 				removeEntry(user);
-				queues[mode].push({ members: [...unit], queuedBy: user.userId });
+				queues[mode].push({ members: [...unit], queuedBy: user.userId, joinedAt: Date.now() });
 				for (const { userId } of unit) queueOf.set(userId, mode);
 			}
 			emitState();
@@ -339,31 +420,46 @@ export function createQueueService(options: ServiceOptions = {}) {
 			emitParty(party);
 		});
 
-		// Sent once the invited player confirms the prompt.
-		socket.on('party:join', (partyId: unknown) => {
+		// Why this player can't join `party` right now, if anything.
+		const partyProblem = (party: Party | undefined): [string, string] | null => {
+			if (!party) return ['party-not-found', 'That invite link has expired.'];
+			if (matching.has(user.userId)) return ['match-starting', 'Your match is starting.'];
+			const leaderId = party.members[0].userId;
+			if (matching.has(leaderId)) return ['party-busy', 'That party is starting a match.'];
+			const mode = queueOf.get(leaderId);
+			if (party.members.length >= (mode ? TEAM_SIZE[mode] : MAX_PARTY_SIZE)) return ['party-full', 'That party is full.'];
+			return null;
+		};
+
+		// Sent once the invited player confirms the prompt. Joining a party that
+		// is already queued reads the new member's rating first (US-7-T-4).
+		socket.on('party:join', async (partyId: unknown) => {
 			const party = typeof partyId === 'string' ? parties.get(partyId) : undefined;
-			if (!party) {
-				queueError(socket, 'party-not-found', 'That invite link has expired.');
-				return;
-			}
-			if (party.members.some((member) => member.userId === user.userId)) {
+			if (party?.members.some((member) => member.userId === user.userId)) {
 				emitParty(party);
 				return;
 			}
-			if (matching.has(user.userId)) {
-				queueError(socket, 'match-starting', 'Your match is starting.');
+			const problem = partyProblem(party);
+			if (problem || !party) {
+				queueError(socket, ...(problem ?? ['party-not-found', 'That invite link has expired.']));
 				return;
+			}
+			if (queueOf.has(party.members[0].userId)) {
+				try {
+					await loadRatings([user], socket.data.token as string);
+				} catch {
+					queueError(socket, 'rating-unavailable', 'Your rating could not be loaded. Try again.');
+					return;
+				}
+				// Things may have changed while AuthService answered.
+				const changed = partyProblem(parties.get(party.partyId));
+				if (changed || socketsByUserId.get(user.userId) !== socket) {
+					if (changed) queueError(socket, ...changed);
+					return;
+				}
 			}
 			const leaderId = party.members[0].userId;
-			if (matching.has(leaderId)) {
-				queueError(socket, 'party-busy', 'That party is starting a match.');
-				return;
-			}
 			const mode = queueOf.get(leaderId);
-			if (party.members.length >= (mode ? TEAM_SIZE[mode] : MAX_PARTY_SIZE)) {
-				queueError(socket, 'party-full', 'That party is full.');
-				return;
-			}
 			// Out of any old party first, so that party keeps its queue place.
 			leaveParty(user.userId);
 			removeEntry(user);
@@ -396,6 +492,7 @@ export function createQueueService(options: ServiceOptions = {}) {
 		httpServer,
 		io,
 		close: () => new Promise<void>((resolve) => {
+			clearInterval(recheck);
 			for (const userId of [...held.keys()]) release(userId);
 			io.close(() => resolve());
 		}),

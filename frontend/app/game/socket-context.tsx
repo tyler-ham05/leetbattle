@@ -100,11 +100,10 @@ export interface QuestionPoints {
 	total: number;
 }
 
-// What GameService sends once on `game:ended`. winner is null only for a no contest.
+// What GameService sends once on `game:ended`. winner is null for a draw.
 export interface GameResult {
 	winner: TeamId | null;
-	// 'no-contest': time ran out at 0-0, so there is no winner (there are no draws).
-	reason: 'forfeit' | 'disconnect' | 'time' | 'solved' | 'no-contest';
+	reason: 'forfeit' | 'disconnect' | 'time' | 'solved';
 }
 
 export interface GameError {
