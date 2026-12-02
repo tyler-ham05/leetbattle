@@ -18,7 +18,15 @@
         "start-queue": "cd service/QueueService && npm run dev",
         "start-frontend": "cd frontend && npm run dev",
         "insert-game": "cd service/GameService && npm run dev-match --",
-        "seed-demo": "cd service/AuthService && npm run seed:demo"
+        "dev-bots": "cd service/LobbyService && npm run dev-bots --",
+        "seed-demo": "cd service/AuthService && npm run seed:demo",
+        "test": "npm run start-db && npm run test-auth && npm run test-code && npm run test-lobby && npm run test-game && npm run test-queue && npm run test-frontend",
+        "test-auth": "cd service/AuthService && npm test",
+        "test-code": "cd service/CodeService && npm test",
+        "test-lobby": "cd service/LobbyService && npm test",
+        "test-game": "cd service/GameService && npm test",
+        "test-queue": "cd service/QueueService && npm test",
+        "test-frontend": "cd frontend && npm test"
     },
     "devDependencies": {
         "concurrently": "^9.1.0"

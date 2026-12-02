@@ -32,7 +32,7 @@ Out of scope:
 - The lobby/join endpoint should return a 400 if the code is malformatted (wrong amount of charaters)
 - Navigating to lobby/{id} should be authentication enforced (testing might )
 - The join page should use the styling rules for the rest of the application
-- The lobby code field should only accept 4 alphanumbericcharacters, with each character being in its own box.
+- The lobby code field should only accept 4 alphanumberic characters, with each character being in its own box.
 - The port exposure for the new lobby REST API should be consistent with the rest of the service projects
 
 ## Acceptance criteria
