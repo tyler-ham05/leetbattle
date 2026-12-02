@@ -6,9 +6,14 @@ export function getHealth(_req: Request, res: Response): void {
 	res.json({ service: 'lobby-service', status: 'ok' });
 }
 
+// Lobbies page: who can join a hosted lobby. "public" lobbies show in GET
+// /lobbies; "code" ones (the default, as before) are reached by code only.
+export type LobbyVisibility = 'public' | 'code';
+const VISIBILITIES: LobbyVisibility[] = ['public', 'code'];
+
 export interface HostLobbyDeps {
 	roomOf: (_userId: string) => unknown;
-	createRoom: () => { code: string; lobby: { addHost: (_userId: string, _displayName: string) => Promise<void> } } | undefined;
+	createRoom: (_visibility: LobbyVisibility) => { code: string; lobby: { addHost: (_userId: string, _displayName: string) => Promise<void> } } | undefined;
 }
 
 export function createHostLobby(deps: HostLobbyDeps) {
@@ -21,11 +26,17 @@ export function createHostLobby(deps: HostLobbyDeps) {
 				res.status(401).json({ error: 'unauthorized' });
 				return;
 			}
+			// No body (the home page's Host Lobby) keeps today's code-only lobby.
+			const visibility: unknown = req.body?.visibility ?? 'code';
+			if (!VISIBILITIES.includes(visibility as LobbyVisibility)) {
+				res.status(400).json({ error: 'bad-visibility' });
+				return;
+			}
 			if (deps.roomOf(user.id)) {
 				res.status(409).json({ error: 'already-in-lobby' });
 				return;
 			}
-			const room = deps.createRoom();
+			const room = deps.createRoom(visibility as LobbyVisibility);
 			if (!room) {
 				res.status(503).json({ error: 'no-free-code' });
 				return;
@@ -59,6 +70,38 @@ export function createGetJoinLobby(deps: GetJoinLobbyDeps) {
 				return;
 			}
 			res.status(200).json({ code });
+		} catch (err) {
+			next(err);
+		}
+	};
+}
+
+// Lobbies page: one public lobby as GET /lobbies lists it.
+export interface ListedLobby {
+	code: string;
+	host: string;
+	teamSize: number;
+	playerCount: number;
+	seats: number;
+	teamA: number;
+	teamB: number;
+}
+
+export interface ListLobbiesDeps {
+	openLobbies: () => ListedLobby[];
+}
+
+// GET /lobbies: the open public lobbies, for signed-in players only.
+export function createListLobbies(deps: ListLobbiesDeps) {
+	return async function listLobbies(req: Request, res: Response, next: NextFunction): Promise<void> {
+		try {
+			try {
+				await authenticateToken(req.headers.authorization?.replace(/^Bearer /, ''));
+			} catch {
+				res.status(401).json({ error: 'unauthorized' });
+				return;
+			}
+			res.json({ lobbies: deps.openLobbies() });
 		} catch (err) {
 			next(err);
 		}

@@ -534,9 +534,10 @@ describe('copy', () => {
 		expect(await screen.findByText('Current password is incorrect')).toBeTruthy();
 	});
 
+	// Home menu names: the Lobby line is now "Custom Match".
 	it('does not say "six-player" on the home menu\'s Lobby line', () => {
 		render(<HomeActions />);
-		expect(screen.getByRole('link', { name: /Lobby/ }).textContent).not.toMatch(/six/i);
+		expect(screen.getByRole('link', { name: /^Custom Match/ }).textContent).not.toMatch(/six/i);
 	});
 });
 

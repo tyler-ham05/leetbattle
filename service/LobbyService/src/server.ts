@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import type { Namespace, Socket } from 'socket.io';
 import { createApp } from './app';
+import type { ListedLobby, LobbyVisibility } from './service';
 import { authenticateToken } from './auth';
 import type { AuthenticatedUser } from './auth';
 import { LobbyError, LobbyState } from './lobby-state';
@@ -59,6 +60,10 @@ interface LobbyRoom {
 	// and refuses players as match-started until it closes.
 	matchEndsAt: number | null;
 	closeTimer?: ReturnType<typeof setTimeout>;
+	// Lobbies page: whether it shows in GET /lobbies, and the order it was
+	// hosted in (newest first there).
+	isPublic: boolean;
+	hostedOrder: number;
 }
 
 export function createLobbyService(options: ServerOptions = {}) {
@@ -173,11 +178,13 @@ export function createLobbyService(options: ServerOptions = {}) {
 	// Draws a code and claims it in the same step, so two concurrent hosts
 	// can't both be handed the same one; a taken code writes nothing, so the
 	// loop draws again. Gives up once maxCodeAttempts is reached.
-	const createRoom = (): LobbyRoom | undefined => {
+	let hostedCount = 0;
+	const createRoom = (visibility: LobbyVisibility = 'code'): LobbyRoom | undefined => {
 		for (let attempt = 0; attempt < maxCodeAttempts; attempt += 1) {
 			const code = drawCode();
 			if (lobbies.has(code)) continue;
-			const created: LobbyRoom = { code, lobby: undefined as unknown as LobbyState, countdownStartedAt: null, matchStarted: false, matchEndsAt: null };
+			hostedCount += 1;
+			const created: LobbyRoom = { code, lobby: undefined as unknown as LobbyState, countdownStartedAt: null, matchStarted: false, matchEndsAt: null, isPublic: visibility === 'public', hostedOrder: hostedCount };
 			created.lobby = new LobbyState(options.disconnectGraceMs, () => onLobbyChange(created), options.store, code);
 			lobbies.set(code, created);
 			return created;
@@ -187,7 +194,30 @@ export function createLobbyService(options: ServerOptions = {}) {
 
 	const lobbyExists = (code: string) => lobbies.has(code);
 
-	const httpServer = createServer(createApp(origins, { roomOf, createRoom, lobbyExists }));
+	// Lobbies page: the public lobbies someone could walk into: not counting
+	// down or playing, and with someone there. Ones with a free seat come
+	// first, then full ones; newest first within each.
+	const openLobbies = (): ListedLobby[] => [...lobbies.values()]
+		.filter((room) => room.isPublic && !room.matchStarted && room.countdownStartedAt === null && room.matchEndsAt === null)
+		.map((room) => ({ room, state: room.lobby.snapshot() }))
+		.filter(({ state }) => state.players.some((player) => player.connected))
+		.map(({ room, state }) => ({
+			listing: {
+				code: room.code,
+				host: state.players.find((player) => player.userId === state.hostId)?.displayName ?? '',
+				teamSize: state.teamSize,
+				playerCount: state.playerCount,
+				seats: state.teamSize * 2,
+				// Custom Match tiles: each team's seats (no team yet counts in neither).
+				teamA: state.players.filter((player) => player.team === 'a').length,
+				teamB: state.players.filter((player) => player.team === 'b').length,
+			},
+			order: room.hostedOrder,
+		}))
+		.sort((one, two) => Number(one.listing.playerCount >= one.listing.seats) - Number(two.listing.playerCount >= two.listing.seats) || two.order - one.order)
+		.map(({ listing }) => listing);
+
+	const httpServer = createServer(createApp(origins, { roomOf, createRoom, lobbyExists, openLobbies }));
 	const io = new Server(httpServer, { cors: { origin: origins, methods: ['GET', 'POST'] } });
 	const lobbyNamespaces = io.of(LOBBY_NAMESPACE);
 

@@ -5,8 +5,14 @@ import { getToken } from '../login/controller';
 export const LOBBY_SERVICE_URL = process.env.NEXT_PUBLIC_LOBBY_URL ?? 'http://localhost:4003';
 
 // Resolves with the new lobby's code; rejects when LobbyService refuses.
-export async function hostLobby(): Promise<string> {
-	const response = await fetch(`${LOBBY_SERVICE_URL}/lobby`, {
+// Lobbies page: `visibility` says who can join; without it (the home page's
+// Host Lobby) the request has no body and the lobby is code-only, as before.
+export async function hostLobby(visibility?: 'public' | 'code'): Promise<string> {
+	const response = await fetch(`${LOBBY_SERVICE_URL}/lobby`, visibility ? {
+		method: 'POST',
+		headers: { Authorization: `Bearer ${getToken()}`, 'Content-Type': 'application/json' },
+		body: JSON.stringify({ visibility }),
+	} : {
 		method: 'POST',
 		headers: { Authorization: `Bearer ${getToken()}` },
 	});

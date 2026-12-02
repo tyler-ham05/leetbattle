@@ -6,6 +6,8 @@ import { fakeUser, jsonResponse, requestsOf, stubFetch } from './helpers';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
+// Lobbies page: the open-lobbies list is faked as empty, so these tests only see the join request.
+vi.mock('../app/lobby/open-lobbies', () => ({ useOpenLobbies: () => ({ lobbies: [], failed: false }) }));
 vi.mock('../app/login/context', () => ({
 	useAuth: () => ({ user: fakeUser, logout: vi.fn(), isLoading: false }),
 }));
@@ -22,7 +24,8 @@ afterEach(() => {
 });
 
 const codeField = () => screen.getByLabelText('Lobby code') as HTMLInputElement;
-const joinButton = () => screen.getByRole('button', { name: 'Join Lobby' });
+// Custom Match: the button reads "Join <code>" and only shows once four characters are in.
+const joinButton = () => screen.getByRole('button', { name: /^Join [A-Z0-9]{4}$/ });
 
 describe('US-9-2 typing a lobby code', () => {
 	// A lobby code is always four characters, so a fifth never lands in the field.

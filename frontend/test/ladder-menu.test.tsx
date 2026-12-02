@@ -22,7 +22,8 @@ vi.mock('../app/login/context', () => ({
 import HomeActions from '../app/_home/components/home-actions';
 
 const menu = () => screen.getByRole('list', { name: 'Menu' });
-const ladderRow = () => within(menu()).getByRole('link', { name: /^Ladder/ });
+// Home menu names: the Ladder's option is now "Play".
+const ladderRow = () => within(menu()).getByRole('link', { name: /^Play/ });
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -56,19 +57,20 @@ describe('US-7-T-2 Ladder on the home screen (criterion 1)', () => {
 	it('US-7-T-2 gives the Ladder option a one-line description like the other options', () => {
 		render(<HomeActions />);
 
-		expect((ladderRow().textContent ?? '').replace(/^Ladder/, '').trim().length).toBeGreaterThan(0);
+		expect((ladderRow().textContent ?? '').replace(/^Play/, '').trim().length).toBeGreaterThan(0);
 	});
 
-	it('US-7-T-2 lists Ladder right after Lobby', () => {
+	// Home menu names: the Ladder ("Play") now comes first.
+	it('US-7-T-2 lists Ladder first, as Play', () => {
 		render(<HomeActions />);
-		const titles = within(menu()).getAllByRole('link').map((link) => link.textContent?.match(/^(Practice|Lobby|Ladder|Settings)/)?.[1]);
+		const titles = within(menu()).getAllByRole('link').map((link) => link.textContent?.match(/^(Custom Match|Play|Practice|Profile)/)?.[1]);
 
-		expect(titles).toEqual(['Practice', 'Lobby', 'Ladder', 'Settings']);
+		expect(titles).toEqual(['Play', 'Custom Match', 'Practice', 'Profile']);
 	});
 
 	it('US-7-T-2 opens the Ladder page with the keyboard like the other options', async () => {
 		render(<HomeActions />);
-		await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+		// Play is first and starts selected, so no arrow presses are needed.
 		(document.activeElement as HTMLElement | null)?.blur();
 		await userEvent.keyboard('{Enter}');
 
