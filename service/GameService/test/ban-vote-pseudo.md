@@ -27,3 +27,6 @@
 // Showing the bans before the match moves on
 //  - Once the window closes, the match should stay in the ban phase, showing one ban per team
 //  - A banned question should keep the place it had in the pool, with its topics
+
+// Match screens: a shorter vote
+//  - The ban window should last 15 seconds (it was 30)

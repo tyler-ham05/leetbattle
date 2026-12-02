@@ -903,6 +903,46 @@ describe('game page during the ban phase', () => {
 		expect(screen.getByText('0:25')).toBeTruthy();
 	});
 
+	// Match screens: the ban leads the page (pseudocode: test/match-screens-test-pseudo.md,
+	// "Ban screen: the questions first, a shorter vote").
+	it('makes "Ban a question" the page heading while banning', () => {
+		configureBanning();
+		render(<GamePage />);
+
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ban a question');
+	});
+
+	it('puts the vote clock in the heading\'s row while banning', () => {
+		configureBanning();
+		render(<GamePage />);
+		const headingRow = screen.getByRole('heading', { level: 1 }).parentElement?.parentElement as HTMLElement;
+
+		expect(within(headingRow).getByText('Votes close in')).toBeTruthy();
+	});
+
+	it('shows only one "Ban a question" heading while banning', () => {
+		configureBanning();
+		render(<GamePage />);
+
+		expect(screen.getAllByRole('heading', { name: 'Ban a question' })).toHaveLength(1);
+	});
+
+	it('puts the questions before the teams while banning', () => {
+		configureBanning();
+		render(<GamePage />);
+		const questions = screen.getByRole('list', { name: 'Questions' });
+		const firstTeam = screen.getByRole('list', { name: 'Your team players' });
+
+		expect(questions.compareDocumentPosition(firstTeam) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+
+	it('reads "Match" outside the ban, while players are still connecting', () => {
+		configureConnectedGame({ phase: 'waiting', startedAt: null });
+		render(<GamePage />);
+
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Match');
+	});
+
 	it('does not show "Ban a question" once the game is playing', () => {
 		configureConnectedGame();
 		render(<GamePage />);

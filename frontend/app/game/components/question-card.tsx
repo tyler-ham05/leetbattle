@@ -12,7 +12,8 @@ export const capitalise = (word: string) => word.charAt(0).toUpperCase() + word.
 const CARD = 'relative flex min-h-[168px] w-full flex-col justify-between gap-5 overflow-hidden rounded-xl p-5 text-left';
 
 export function ChoiceScreen({ title, intro, progress, status, bars, quietStatus = false, wide = false, children }: {
-	title: string;
+	// Left out when the page shows the title as its own heading.
+	title?: string;
 	intro: ReactNode;
 	// The plain count of choices made, e.g. "2 of 4 bans made".
 	progress: string;
@@ -28,7 +29,7 @@ export function ChoiceScreen({ title, intro, progress, status, bars, quietStatus
 	return (
 		<section className="flex flex-col gap-8">
 			<header className="flex flex-col gap-2">
-				<h2 className="text-4xl font-extrabold leading-[1.05] tracking-[-0.035em]">{title}</h2>
+				{title && <h2 className="text-4xl font-extrabold leading-[1.05] tracking-[-0.035em]">{title}</h2>}
 				<p className="text-[15px] text-muted">{intro}</p>
 			</header>
 

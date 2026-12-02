@@ -34,6 +34,8 @@ interface BanScreenProps {
 	// The viewer's team, so a ban can be labelled "Your team" / "Rival team".
 	myTeam?: TeamId | null;
 	onVote: (_questionId: number) => void;
+	// The game page shows "Ban a question" as its own heading, beside the clock.
+	headless?: boolean;
 }
 
 // One card on the screen: a question still in the pool, or one a team banned.
@@ -53,7 +55,7 @@ function questionsInPlace(problems: PoolProblem[], banned: BannedProblem[]): Sho
 	return shown;
 }
 
-export default function BanScreen({ problems, bans, myTeam, onVote }: BanScreenProps) {
+export default function BanScreen({ problems, bans, myTeam, onVote, headless = false }: BanScreenProps) {
 	const { user } = useAuth();
 	const teams = teamsFor(myTeam);
 	const shownTeam = (team: TeamId): ShownTeam => teams.find((entry) => entry.id === team) ?? teams[0];
@@ -66,7 +68,7 @@ export default function BanScreen({ problems, bans, myTeam, onVote }: BanScreenP
 
 	return (
 		<ChoiceScreen
-			title="Ban a question"
+			title={headless ? undefined : 'Ban a question'}
 			intro={`Each team bans ${inWords(bans.perTeam)}. You play the ${inWords(bans.questionsInPlay)} left.`}
 			progress={`${bans.votesCast} of ${bans.voters} votes in`}
 			bars={{ total: bans.voters, filled: bans.votesCast }}
