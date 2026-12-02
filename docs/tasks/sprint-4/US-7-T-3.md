@@ -1,5 +1,5 @@
 ---
-id: US-7-1-3
+id: US-7-T-3
 story: US-7
 sprint: 4
 assignee: Profese
