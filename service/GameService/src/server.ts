@@ -177,9 +177,9 @@ export async function reportMatchResult(game: GameState, result: GameResult): Pr
 //   banning -> picking  once the reveal is over
 //   banning -> playing  once the reveal is over in a 1v1 (teamSize 1), which
 //                       has no teammate to coordinate a pick with (US-6-T-10)
-//   picking -> playing  once every player still in the game has picked one
-//                       of the problems the bans left, or the pick window
-//                       runs out (whoever hasn't picked is auto-assigned)
+//   picking -> playing  once the pick window runs out, never earlier, even if
+//                       every player has already picked (US-8-T-4); whoever
+//                       hasn't picked is auto-assigned
 //   banning/picking/playing -> ended
 //                       when a whole team has left; also (playing only) when a
 //                       team forfeits, a team solves every problem, or time runs out
@@ -279,20 +279,11 @@ export function createGameServer(app: Express, options: ServerOptions = {}) {
 			// still counts for their team, and they cannot move it if they come
 			// back (US-8-T-1).
 			if (game.phase === 'banning') game.voteLocked.add(player.userId);
-			// A player who left no longer holds up the picks.
-			if (game.phase === 'picking' && everyonePicked(game)) {
-				void finishPicking(game);
-				return;
-			}
 			broadcastState(game);
 		}, reconnectGraceMs);
 		timer.unref?.();
 		game.timers.leave.set(player.userId, timer);
 	};
-
-	// Whether every player still in the game (not left) has made their pick.
-	const everyonePicked = (game: GameState) => [...game.players.values()]
-		.every((player) => player.left || game.picks.has(player.userId));
 
 	// Starts the clock on the problems left after banning (and picking). Clears
 	// whatever phase timer is still running, so it's safe to call from either
@@ -410,24 +401,23 @@ export function createGameServer(app: Express, options: ServerOptions = {}) {
 		broadcastState(game);
 	};
 
-	// Auto-assigns whoever picked nothing at all the pool's leftover problems
-	// their team hasn't claimed yet, sequentially in pool order, up to their
-	// own pick limit (US-8-2), so every player ends the pick phase with
-	// problems of their own even if they never clicked one. A player who
-	// picked some but not all of their limit is left as they are -- only
-	// players with no picks at all are auto-assigned.
+	// Tops up every player who is still under their own pick limit (US-8-T-4)
+	// -- whether they picked nothing at all or just some of it -- with the
+	// pool's leftover problems their team hasn't claimed yet, sequentially in
+	// pool order, up to that limit (US-8-2), so every player ends the pick
+	// phase with as many problems of their own as their limit allows.
 	const autoAssignPicks = (game: GameState) => {
 		for (const team of ['a', 'b'] as TeamId[]) {
 			const teamPlayers = teamOf(game, team);
 			const limit = pickLimit(game.problemPool.length, teamPlayers.length);
-			const unpicked = teamPlayers.filter((player) => !player.left && !game.picks.has(player.userId));
-			if (unpicked.length === 0) continue;
+			const underLimit = teamPlayers.filter((player) => !player.left && (game.picks.get(player.userId)?.length ?? 0) < limit);
+			if (underLimit.length === 0) continue;
 			const claimedByTeam = new Set(
 				[...game.picks].filter(([userId]) => game.players.get(userId)?.team === team).flatMap(([, questionIds]) => questionIds),
 			);
 			const available = game.problemPool.filter((problem) => !claimedByTeam.has(problem.questionId));
-			for (const player of unpicked) {
-				const assigned: number[] = [];
+			for (const player of underLimit) {
+				const assigned = game.picks.get(player.userId) ?? [];
 				while (assigned.length < limit) {
 					const next = available.shift();
 					if (!next) break;
@@ -523,8 +513,9 @@ export function createGameServer(app: Express, options: ServerOptions = {}) {
 
 		// Each player picks problems from their own team's pool of choices
 		// (US-6-T-10), exclusively assigned to them and no one else on their
-		// team (US-8-2), up to their pick limit. Play starts once every player
-		// still in the game has picked at least one (or the pick window runs out).
+		// team (US-8-2), up to their pick limit. The pick phase always runs its
+		// full window (US-8-T-4), so a pick never moves the game on by itself,
+		// even once every player has reached their limit.
 		socket.on('game:pick', (request: PickRequest, ack?: (_response: PickResponse) => void) => {
 			const reply = typeof ack === 'function' ? ack : () => undefined;
 			if (game.phase !== 'picking') return reply({ error: 'not-picking' });
@@ -539,10 +530,6 @@ export function createGameServer(app: Express, options: ServerOptions = {}) {
 
 			game.picks.set(user.id, [...ownPicks, problem.questionId]);
 			reply({ ok: true });
-			if (everyonePicked(game)) {
-				void finishPicking(game);
-				return;
-			}
 			broadcastState(game);
 		});
 

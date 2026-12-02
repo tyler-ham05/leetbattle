@@ -203,34 +203,22 @@
 - While picking, the game state should show the full 20 minutes remaining
 - While picking, the game state should include how many seconds are left to pick
 
-## Players should be able to pick one problem each
-- When a player picks a problem, the game state should show that problem as picked by that player
-- The pick should carry the picking player's display name and team
-- When a player picks, their teammates should receive a game state showing the pick
-- A player's second pick should be rejected with "already-picked"
-- Picking a problem a teammate already picked should be rejected with "problem-picked"
-- Picking a problem that isn't in the match pool should be rejected with "unknown-problem"
-- Picking once play has started should be rejected with "not-picking"
-- A player may pick a problem a player on the OTHER team has picked (picks are per team, not match-wide)
-
-## Play should start once every player has picked
-- When every player has picked, the game should start playing
-- When the pick window runs out, the game should start playing, with whoever hasn't picked auto-assigned the problem(s) their team hasn't picked, in pool order
-- When a player has left during the pick phase, the game should start once every remaining player has picked
+## US-8-4 Players should be able to pick up to the pick limit number of questions
+- Users should be able to pick CEIL(# of questions / # of players)
+- Selecting all questions should not skip the pick phase
 
 ## Game should give a player who drops during the pick phase time to reconnect
 - When a player's socket drops during the pick phase, their reconnect window should start
 - When every player on a team has left during the pick phase, the other team should win by disconnect
 
-> **(decide)** Does "Questions selected should carry over into the game" (the acceptance criteria) mean anything for GameService's state beyond the pick itself (e.g. a pickedBy-style field surviving into the playing phase for the frontend to read), or is the pick only ever used to decide the auto-assignment and otherwise forgotten once play starts?
-
 ## US-8-2, GameService should now assign the picked questions to users
 - Questions that users pick should be assigned directly to the user
 - Users should be able to select up to CEIL(# of questions / # of players) questions
-- Users that do not select questions should have questions assigned to them sequentially
+- (edit for US-8-T-4) Users that do not select the max number questions should have a remaining number of questions from the pool assigned to them sequentially, so that every player has the max number of questions
 - No two teammates should have the same questions
 - A user should be able to deselect (give back) a question they picked, freeing it for a teammate and for their own next pick
-- The 
+
+
 // US-6-T-2: GameService socket should require authentication
  //  - Connections without a valid login token should be rejected with "unauthorized"
  //  - A logged-in user who is not a player in the game should be rejected with "not-in-game"
