@@ -26,13 +26,14 @@ function JoinByCode() {
 	const [error, setError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
 
-	// Only letters and digits reach the field, and never more than four of them.
+	// Only characters a code can have reach the field, and never more than four.
 	// Upper-cased here, at the one place the value is set: codes are drawn from
 	// an upper-case alphabet and looked up case-sensitively, and the field's
 	// `uppercase` class only changes how the value looks, so a code typed in
-	// lower case would look right and still miss.
+	// lower case would look right and still miss. LobbyService's alphabet leaves
+	// out I, O, 0 and 1 (easy to mix up), so those are dropped as they're typed.
 	function handleChange(event: ChangeEvent<HTMLInputElement>) {
-		setCode(event.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 4));
+		setCode(event.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, '').slice(0, 4));
 	}
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -62,7 +63,7 @@ function JoinByCode() {
 				value={code}
 				onChange={handleChange}
 				maxLength={4}
-				placeholder="AB12"
+				placeholder="AB23"
 				autoComplete="off"
 				className="h-11 w-32 rounded-lg border border-line bg-page px-3 text-center font-mono text-lg font-bold uppercase tracking-[0.2em] outline-none focus:border-primary"
 			/>
@@ -128,13 +129,15 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
 		}
 	}
 
-	const option = (value: 'public' | 'code', label: string, edge: string) => (
+	// The options have no border of their own: the box around both has one,
+	// so no edge is ever covered, and one highlight slides behind the pick.
+	const option = (value: 'public' | 'code', label: string) => (
 		<button
 			type="button"
 			role="radio"
 			aria-checked={visibility === value}
 			onClick={() => setVisibility(value)}
-			className={`${BUTTON} h-10 flex-1 border px-4 text-sm ${edge} ${visibility === value ? 'border-muted bg-raised text-ink' : 'border-line bg-surface text-muted'}`}
+			className={`${BUTTON} relative h-10 flex-1 rounded-md px-4 text-sm transition-colors duration-200 motion-reduce:transition-none ${visibility === value ? 'text-ink' : 'text-muted hover:text-ink'}`}
 		>
 			{label}
 		</button>
@@ -146,9 +149,15 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
 				<h2 id="create-lobby-title" className="m-0 text-[22px] font-extrabold tracking-[-0.02em]">Create lobby</h2>
 				<div className="flex flex-col gap-2.5">
 					<span id="who-can-join" className="text-[13px] font-semibold tracking-[0.1em] text-muted">WHO CAN JOIN</span>
-					<div role="radiogroup" aria-labelledby="who-can-join" className="flex">
-						{option('public', 'Anyone', 'rounded-l-lg')}
-						{option('code', 'Code only', '-ml-px rounded-r-lg')}
+					<div role="radiogroup" aria-labelledby="who-can-join" className="relative flex rounded-lg border border-line bg-page p-1">
+						<span
+							aria-hidden="true"
+							data-seg-highlight=""
+							data-at={visibility}
+							className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-md bg-raised shadow-[inset_0_0_0_1px_var(--lb-muted)] transition-transform duration-200 ease-out motion-reduce:transition-none ${visibility === 'code' ? 'translate-x-full' : 'translate-x-0'}`}
+						/>
+						{option('public', 'Anyone')}
+						{option('code', 'Code only')}
 					</div>
 					<span className="text-sm text-muted">{VISIBILITY_NOTE[visibility]}</span>
 				</div>

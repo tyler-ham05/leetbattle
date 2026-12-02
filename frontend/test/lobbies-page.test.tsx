@@ -286,6 +286,40 @@ describe('create lobby', () => {
 	});
 });
 
+describe('who can join: one box, one sliding highlight', () => {
+	const group = () => within(dialog()).getByRole('radiogroup');
+	const highlight = () => group().querySelector('[data-seg-highlight]') as HTMLElement;
+
+	it('puts both options in one box with one solid border', async () => {
+		fakeLobbyService();
+		render(<LobbiesPage />);
+		await openCreate();
+		expect([group().className.includes('border'), within(group()).getAllByRole('radio').some((option) => /\bborder\b/.test(option.className))]).toEqual([true, false]);
+	});
+
+	it('shows the picked option with one highlight behind it, at the start', async () => {
+		fakeLobbyService();
+		render(<LobbiesPage />);
+		await openCreate();
+		expect(highlight().getAttribute('data-at')).toBe('public');
+	});
+
+	it('slides the highlight across to "Code only" when it is picked', async () => {
+		fakeLobbyService();
+		render(<LobbiesPage />);
+		await openCreate();
+		await userEvent.click(within(dialog()).getByRole('radio', { name: 'Code only' }));
+		expect(highlight().className).toContain('translate-x-full');
+	});
+
+	it('slides smoothly, and not at all with reduced motion', async () => {
+		fakeLobbyService();
+		render(<LobbiesPage />);
+		await openCreate();
+		expect([highlight().className.includes('transition-transform'), highlight().className.includes('motion-reduce:transition-none')]).toEqual([true, true]);
+	});
+});
+
 describe('look', () => {
 	it('keeps corners crisp and borders solid', async () => {
 		fakeLobbyService();

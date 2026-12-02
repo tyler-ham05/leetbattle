@@ -37,8 +37,9 @@ describe('US-9-2 typing a lobby code', () => {
 	// Anything that is not a letter or a digit never reaches the field's value.
 	it('US-9-2 drops a non-alphanumeric character typed into the lobby code field', async () => {
 		render(<JoinPage />);
-		await userEvent.type(codeField(), 'A1!2');
-		expect(codeField().value).toBe('A12');
+		// Lobbies page: '3' instead of '1', since a 1 is never in a code and is now dropped too.
+		await userEvent.type(codeField(), 'A3!2');
+		expect(codeField().value).toBe('A32');
 	});
 
 	// Codes are drawn from an upper-case alphabet (LobbyService's
@@ -49,6 +50,18 @@ describe('US-9-2 typing a lobby code', () => {
 		render(<JoinPage />);
 		await userEvent.type(codeField(), 'abcd');
 		expect(codeField().value).toBe('ABCD');
+	});
+
+	// LobbyService's alphabet leaves out I, O, 0 and 1, so a code never has them.
+	it('drops I, O, 0 and 1, in either case, as they are typed', async () => {
+		render(<JoinPage />);
+		await userEvent.type(codeField(), 'AI0O1Bio');
+		expect(codeField().value).toBe('AB');
+	});
+
+	it('shows an example code a lobby could really have', () => {
+		render(<JoinPage />);
+		expect(codeField().placeholder).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/);
 	});
 });
 

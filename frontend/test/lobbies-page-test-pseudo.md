@@ -50,3 +50,10 @@
 ## Existing tests this task changes
 - join.test.tsx: the page now also loads the open lobbies when it opens; the test file fakes that look-up as an empty list (one line), so its requests and checks are unchanged
 - home.test.tsx / host-lobby.test.tsx: none (the home page is unchanged; hosting there sends no body, which LobbyService treats as code-only)
+
+## Who can join: one box, one sliding highlight
+(The picked option's right edge was hidden: "Code only" was drawn one pixel over it.)
+- The two options should sit in one box with one solid border all the way round, so no edge is ever covered
+- The picked option should be shown by one highlight behind it
+- Picking "Code only" should slide the highlight across to it
+- The highlight should slide smoothly, and not move at all with reduced motion (it jumps)
