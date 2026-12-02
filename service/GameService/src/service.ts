@@ -17,7 +17,7 @@ export const MATCH_FORMAT = {
 	questionsPerPlayer: 3, // how many questions each player is given to play
 	bansPerTeam: 1, // how many questions each team votes off
 	mediumEvery: 3, // one question in every three is Medium, rounded down
-	banWindowMs: 30_000, // how long the votes stay open
+	banWindowMs: 15_000, // how long the votes stay open
 	banRevealMs: 3_000, // how long the bans are shown before the match moves on
 	pickWindowMs: 30_000, // how long the picks stay open
 	joinWaitMs: 5_000, // how long a new game waits for its players before the bans start anyway
