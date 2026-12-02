@@ -215,7 +215,8 @@ describe('result breakdown', () => {
 	}
 
 	// The "Your team" and "Rival team" cells of one question's row, in order.
-	const cellsOf = (question: string) => within(screen.getByRole('rowheader', { name: question }).closest('tr') as HTMLElement).getAllByRole('cell');
+	// Match screens: a row header also holds the difficulty and "Worth 150", so a row is found by its title.
+	const cellsOf = (question: string) => within(screen.getByRole('rowheader', { name: new RegExp(`^${question}`) }).closest('tr') as HTMLElement).getAllByRole('cell');
 
 	it('US-4-T-6 has one row per question in the pool', () => {
 		const table = renderResult();
@@ -224,7 +225,7 @@ describe('result breakdown', () => {
 
 	it('US-4-T-6 names a question\'s row by its position and title, "Q1 Two Sum"', () => {
 		renderResult();
-		expect(screen.getAllByRole('rowheader')[0].textContent).toBe('Q1 Two Sum');
+		expect(screen.getAllByRole('rowheader')[0].querySelector('[data-question-title]')?.textContent).toBe('Q1 Two Sum');
 	});
 
 	it('US-4-T-6 has "Your team" then "Rival team" columns', () => {
@@ -312,6 +313,6 @@ describe('game page wiring', () => {
 	it('US-4-T-6 lists the match\'s questions on the result screen', () => {
 		configureGame({ solved: { a: ['two-sum'], b: [] } }, { winner: 'a', reason: 'time' });
 		render(<GamePage />);
-		expect(screen.getAllByRole('rowheader').map((row) => row.textContent)).toEqual(['Q1 Two Sum', 'Q2 Valid Parentheses', 'Q3 Best Time To Buy And Sell Stock']);
+		expect(screen.getAllByRole('rowheader').map((row) => row.querySelector('[data-question-title]')?.textContent)).toEqual(['Q1 Two Sum', 'Q2 Valid Parentheses', 'Q3 Best Time To Buy And Sell Stock']);
 	});
 });

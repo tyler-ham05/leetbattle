@@ -288,21 +288,54 @@ describe('US-8-T-3 stdout and stderr for each test case', () => {
 		expect(screen.queryByText('Stderr')).toBeNull();
 	});
 
-	// The Wrong Answer result ran two cases: the passing one, then the failing one.
-	it('US-8-T-3 shows a "Stdout" block for each case that ran after Submit', async () => {
-		await renderEditor({ submit: submitResult('Wrong Answer') });
+	// Submit summary: the per-case Stdout list after Submit is gone (see the
+	// "Submit shows the verdict and the count" tests below); Run keeps it.
+});
+
+// Submit shows the verdict and the count, not every case. Pseudocode:
+// test/run-results-pseudo.md, "Submit shows the verdict and the count".
+describe('Submit shows the verdict and the count, not every case', () => {
+	// A match Submit: the grading comes back over the game socket, not from CodeService.
+	async function matchSubmit(verdict: string) {
+		stubFetch((url) => jsonResponse(makeProblem(Number(url.split('/').pop()), 'Easy')));
+		const submit = vi.fn().mockResolvedValue(submitResult(verdict));
+		render(<EditorProvider questionIds={[1]} submit={submit} shareCode={vi.fn()}><EditorLayout /></EditorProvider>);
+		await screen.findByRole('heading', { name: /Problem Number 1/ });
+		return submitCode();
+	}
+
+	it('shows "Passed" with "3 / 3" after an Accepted Submit', async () => {
+		await renderEditor({ submit: submitResult('Accepted') });
 		const panel = await submitCode();
-		expect(within(panel).getAllByText('Stdout')).toHaveLength(2);
+		expect(blockUnder(within(panel).getByText('Passed')).textContent).toBe('3 / 3');
 	});
 
-	// In a match the grading comes back over the game socket, not from CodeService.
-	it('US-8-T-3 shows the "Stdout" block from a match Submit\'s grading', async () => {
-		stubFetch((url) => jsonResponse(makeProblem(Number(url.split('/').pop()), 'Easy')));
-		const matchSubmit = vi.fn().mockResolvedValue(submitResult('Wrong Answer'));
-		render(<EditorProvider questionIds={[1]} submit={matchSubmit} shareCode={vi.fn()}><EditorLayout /></EditorProvider>);
-		await screen.findByRole('heading', { name: /Problem Number 1/ });
+	it('does not list the cases after an Accepted Submit', async () => {
+		await renderEditor({ submit: submitResult('Accepted') });
 		const panel = await submitCode();
-		expect(blockUnder(within(panel).getAllByText('Stdout')[1]).textContent).toBe('second case print');
+		expect(within(panel).queryByText(/^Case \d+:/)).toBeNull();
+	});
+
+	it('does not list the cases after a Wrong Answer Submit', async () => {
+		await renderEditor({ submit: submitResult('Wrong Answer') });
+		const panel = await submitCode();
+		expect(within(panel).queryByText(/^Case \d+:/)).toBeNull();
+	});
+
+	it('shows no per-case "Stdout" blocks after a Submit', async () => {
+		await renderEditor({ submit: submitResult('Wrong Answer') });
+		const panel = await submitCode();
+		expect(within(panel).queryAllByText('Stdout')).toHaveLength(0);
+	});
+
+	it('shows the grading\'s "Passed" count after a match Submit', async () => {
+		const panel = await matchSubmit('Wrong Answer');
+		expect(blockUnder(within(panel).getByText('Passed')).textContent).toBe('1 / 3');
+	});
+
+	it('does not list the cases after a match Submit', async () => {
+		const panel = await matchSubmit('Accepted');
+		expect(within(panel).queryByText(/^Case \d+:/)).toBeNull();
 	});
 });
 

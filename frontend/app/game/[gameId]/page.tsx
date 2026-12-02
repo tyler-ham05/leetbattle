@@ -294,6 +294,7 @@ function GameContent() {
 					result={result}
 					myTeam={myTeam}
 					scores={game?.scores ?? { a: 0, b: 0 }}
+					questionPoints={game?.questionPoints}
 					players={game?.players ?? []}
 					pool={game?.problemPool ?? []}
 					solved={game?.solved ?? { a: [], b: [] }}

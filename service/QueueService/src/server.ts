@@ -231,11 +231,14 @@ export function createQueueService(options: ServiceOptions = {}) {
 			// The same teams as sent to GameService (parties are never split, so
 			// join order alone doesn't say who is on which team).
 			const names = teams.map((team) => team.flatMap((entry) => entry.members.map((player) => player.displayName)));
+			// Match screens: each player's id, in the same order as the names, so
+			// the Ladder can look up every seated player's rank in AuthService.
+			const ids = teams.map((team) => team.flatMap((entry) => entry.members.map((player) => player.userId)));
 			teams.forEach((team, index) => {
 				for (const { userId } of team.flatMap((entry) => entry.members)) {
 					matching.delete(userId);
 					if (partyOf.has(userId)) hold(userId);
-					socketsByUserId.get(userId)?.emit('queue:matched', { gameId, yourTeam: names[index], rivals: names[1 - index] });
+					socketsByUserId.get(userId)?.emit('queue:matched', { gameId, yourTeam: names[index], rivals: names[1 - index], yourTeamIds: ids[index], rivalIds: ids[1 - index] });
 				}
 			});
 		} catch (error) {

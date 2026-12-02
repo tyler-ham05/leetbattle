@@ -11,11 +11,12 @@
 // with who voted. Nothing is votable during the reveal.
 'use client';
 
+import { Fragment } from 'react';
 import { useAuth } from '../../login/context';
 import { teamsFor } from '../../_shared/teams';
 import type { ShownTeam, TeamId } from '../../_shared/teams';
 import type { BanState, BannedProblem, PoolProblem } from '../socket-context';
-import { ChoiceScreen, QuestionCard, capitalise, inWords } from './question-card';
+import { ChoiceScreen, QuestionCard, inWords } from './question-card';
 
 function BanIcon() {
 	return (
@@ -65,9 +66,12 @@ export default function BanScreen({ problems, bans, myTeam, onVote }: BanScreenP
 
 	return (
 		<ChoiceScreen
-			title="Vote to ban a question"
-			intro={`${capitalise(inWords(shown.length))} questions, shown by topic only. Each team votes one off, and the match is played on the ${inWords(bans.questionsInPlay)} that are left.`}
+			title="Ban a question"
+			intro={`Each team bans ${inWords(bans.perTeam)}. You play the ${inWords(bans.questionsInPlay)} left.`}
 			progress={`${bans.votesCast} of ${bans.voters} votes in`}
+			bars={{ total: bans.voters, filled: bans.votesCast }}
+			quietStatus
+			wide
 			status={revealing
 				? 'The votes are in. The match moves on in a moment.'
 				: myVote
@@ -96,23 +100,40 @@ export default function BanScreen({ problems, bans, myTeam, onVote }: BanScreenP
 				const { problem } = entry;
 				const mine = problem.votes.some((voter) => voter.userId === user?.id);
 				const teammates = problem.votes.filter((voter) => voter.userId !== user?.id);
+				// Match screens: a real Ban button on each card, solid red once it's
+				// the player's own vote, and a teammate's vote as "Grace voted".
 				return (
 					<QuestionCard
 						key={problem.questionId}
 						position={i + 1}
 						topics={problem.topics}
-						state={revealing ? 'open' : 'choose'}
-						onChoose={() => onVote(problem.questionId)}
-						footer={(
-							<span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] font-semibold">
-								{revealing
-									? <span className="font-medium text-muted">Still in play</span>
-									: mine
-										? <span className="flex items-center gap-2 text-primary"><BanIcon />Your vote</span>
-										: <span className="flex items-center gap-2 text-danger"><BanIcon />Vote to ban</span>}
-								{teammates.map((voter) => (
-									<span key={voter.userId} data-testid="voter" className="font-medium text-muted">{voter.displayName}</span>
-								))}
+						state="open"
+						short
+						tone={revealing ? undefined : mine ? 'chosen' : teammates.length > 0 ? 'marked' : undefined}
+						footer={revealing ? (
+							<span className="text-[13px] font-medium text-muted">Still in play</span>
+						) : (
+							<span className="flex flex-col gap-2.5">
+								{teammates.length > 0 && (
+									<span className="text-[13px] text-muted">
+										{teammates.map((voter, at) => (
+											<Fragment key={voter.userId}>
+												{at > 0 && ', '}
+												<span data-testid="voter" className="font-semibold">{voter.displayName}</span>
+											</Fragment>
+										))}
+										{' voted'}
+									</span>
+								)}
+								<button
+									type="button"
+									aria-label={mine ? `Your ban, question ${i + 1}` : `Ban question ${i + 1}`}
+									aria-pressed={mine}
+									onClick={() => onVote(problem.questionId)}
+									className={`lb-press inline-flex h-11 w-full items-center justify-center rounded-lg border text-[15px] font-bold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger ${mine ? 'border-danger bg-danger text-page' : 'border-danger/50 bg-danger/12 text-danger hover:bg-danger hover:text-page'}`}
+								>
+									{mine ? 'Your ban' : 'Ban'}
+								</button>
 							</span>
 						)}
 					/>

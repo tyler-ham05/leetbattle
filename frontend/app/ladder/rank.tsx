@@ -20,7 +20,7 @@ export default function LadderRank({ user }: { user: User | null }) {
 	const metal = metalColour(league);
 	return (
 		<section aria-label="Rank" className="relative flex flex-col items-center gap-3 pt-2">
-			<RankEmblem league={league} size={240} tight className="lb-lad-emblem" />
+			<RankEmblem league={league} size={200} className="lb-lad-emblem" />
 			<span data-testid="rank-rating" className="text-[40px] leading-none font-extrabold tracking-[-0.02em]" style={{ color: metal }}>{rating}</span>
 			<div className="flex w-full flex-col gap-2.5">
 				<div role="progressbar" aria-label="Progress to the next league" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} className="relative h-1.5 bg-raised">

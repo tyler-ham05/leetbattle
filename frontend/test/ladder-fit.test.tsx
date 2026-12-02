@@ -33,15 +33,15 @@ describe('the Ladder fits one screen', () => {
 		expect(rule('.lb-lad-emblem')).toMatch(/width: clamp\([^)]*vh/);
 	});
 
-	// It looked small in its space, so it grows to 240px on tall windows.
-	it('lets the emblem grow to 240px', () => {
-		expect(rule('.lb-lad-emblem')).toMatch(/width: clamp\(.*, 240px\);/);
+	// At most 200px, as before the UI fixes: 240px covered the background's faint "v".
+	it('lets the emblem grow to 200px at most', () => {
+		expect(rule('.lb-lad-emblem')).toMatch(/width: clamp\(.*, 200px\);/);
 	});
 
-	// Bronze to Gold have no wings or crown, so the Ladder crops their empty sides.
-	it('crops the Ladder emblem close to its parts', () => {
+	// The full square, as before (the tight crop made it fill more and cover the background).
+	it('draws the Ladder emblem on its full square', () => {
 		render(<LadderRank user={user} />);
-		expect(screen.getByRole('img', { name: 'Bronze I' }).getAttribute('viewBox')).not.toBe('0 0 240 240');
+		expect(screen.getByRole('img', { name: 'Bronze I' }).getAttribute('viewBox')).toBe('0 0 240 240');
 	});
 
 	it('keeps the full width for an emblem with wings', () => {

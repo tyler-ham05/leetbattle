@@ -90,7 +90,8 @@ function questionCard(position: number): HTMLElement {
 
 // Every question the screen is still offering a vote on.
 function voteButtons(): HTMLElement[] {
-	return screen.queryAllByRole('button', { name: /Vote to ban/ });
+	// Match screens: each is a "Ban question N" button (it was "Vote to ban").
+	return screen.queryAllByRole('button', { name: /^Ban question/ });
 }
 
 beforeEach(() => {
@@ -120,7 +121,7 @@ describe('voting for a question to ban', () => {
 	it('marks the question the player voted for as their vote', () => {
 		renderBan(withVotes({ 1: [ADA] }));
 
-		expect(questionCard(1).textContent).toContain('Your vote');
+		expect(questionCard(1).textContent).toContain('Your ban');
 	});
 
 	it('still offers a vote on the other questions once the player has voted', () => {
@@ -177,6 +178,6 @@ describe('what the screen says about the match', () => {
 		renderBan();
 
 		// Nine comes from the ban state, not from the pool's length.
-		expect(screen.getByText(/played on the nine/)).toBeTruthy();
+		expect(screen.getByText(/the nine left/)).toBeTruthy();
 	});
 });

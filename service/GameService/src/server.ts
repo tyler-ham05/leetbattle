@@ -672,6 +672,7 @@ export function createGameServer(app: Express, options: ServerOptions = {}) {
 			if (points > previousBest) {
 				game.scores[team] += points - previousBest;
 				bestForTeam.set(problem.taskId, points);
+				game.bestTests[team].set(problem.taskId, { passed: grading.passed, total: grading.total });
 			}
 			try {
 				await pool.query(

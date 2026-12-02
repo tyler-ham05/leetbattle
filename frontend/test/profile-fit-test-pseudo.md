@@ -17,8 +17,8 @@
 ## The Ladder fits one screen too, even while queued
 - The Ladder's emblem should carry the `lb-lad-emblem` class
 - The Ladder's emblem should size with the window's height (a `vh` size in globals.css)
-- The Ladder's emblem should be able to grow to 240px, so it fills its space
-- The Ladder's emblem should be cropped close to its own parts (a tight viewBox), so Bronze to Gold don't leave room for wings they don't have
+- The Ladder's emblem should grow to at most 200px, as before the UI fixes (240px covered the background's faint "v")
+- The Ladder's emblem should use its full square (not the tight crop), as before, so it stays clear of the background
 - An emblem with wings (Platinum, Diamond) should keep the full width
 - The rank area's gaps should be 12px, so queuing still fits a short window
 - The Ladder's rating and the numbers at its bar's ends should be in the main font (the mono font's 0 has a dot)
@@ -40,5 +40,6 @@
 - Lobby room: the team size buttons, the team size, the start countdown and the seat counts
 - Game: the ban and pick clocks
 - Result screen: the question numbers (Q1, Q2…)
-- Ladder: the team size tile and its menu, the giant team size in the background, and the IN QUEUE count
+- Ladder: the team size tile and its menu, and the IN QUEUE count
+- The giant team size behind the Ladder goes back to mono: its letters are spaced for mono's wider shapes, so in the main font the digits overlap the "v" (and it has no 0)
 - Still mono on purpose: code (the editor, its output, code samples) and codes people type (the lobby code, the invite link), where the dotted 0 tells it apart from O

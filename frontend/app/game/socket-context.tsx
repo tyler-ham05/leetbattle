@@ -88,6 +88,16 @@ export interface GameState {
 	players: GamePlayer[];
 	forfeitVotes: Record<TeamId, number>;
 	solved: Record<TeamId, string[]>; // task ids each team has solved (US-4-T-6)
+	// Match screens: each team's best points per question, by task id, and the
+	// tests that score came from. Missing from an older GameService.
+	questionPoints?: Record<TeamId, Record<string, QuestionPoints>>;
+}
+
+// One team's best score on one question (match screens).
+export interface QuestionPoints {
+	points: number;
+	passed: number;
+	total: number;
 }
 
 // What GameService sends once on `game:ended`. winner is null for a draw.

@@ -873,11 +873,11 @@ describe('game page during the ban phase', () => {
 		configureConnectedGame({ phase: 'banning', startedAt: null, banSecondsRemaining: 25, problemPool: banPool, ...overrides });
 	}
 
-	it('shows "Vote to ban a question" while the game is banning', () => {
+	it('shows "Ban a question" while the game is banning', () => {
 		configureBanning();
 		render(<GamePage />);
 
-		expect(screen.getByRole('heading', { name: 'Vote to ban a question' })).toBeTruthy();
+		expect(screen.getByRole('heading', { name: 'Ban a question' })).toBeTruthy();
 	});
 
 	it('hides the problem list for play while the game is banning', () => {
@@ -903,11 +903,11 @@ describe('game page during the ban phase', () => {
 		expect(screen.getByText('0:25')).toBeTruthy();
 	});
 
-	it('does not show "Vote to ban a question" once the game is playing', () => {
+	it('does not show "Ban a question" once the game is playing', () => {
 		configureConnectedGame();
 		render(<GamePage />);
 
-		expect(screen.queryByRole('heading', { name: 'Vote to ban a question' })).toBeNull();
+		expect(screen.queryByRole('heading', { name: 'Ban a question' })).toBeNull();
 	});
 
 	it('shows each problem in the pool by its topics on the ban screen', () => {
@@ -925,7 +925,7 @@ describe('game page during the ban phase', () => {
 		render(<GamePage />);
 
 		// The third question, climbing-stairs, has questionId 3.
-		await user.click(screen.getAllByRole('button', { name: /Vote to ban/ })[2]);
+		await user.click(screen.getAllByRole('button', { name: /^Ban question/ })[2]);
 
 		expect(gameMocks.ban).toHaveBeenCalledWith(3);
 	});

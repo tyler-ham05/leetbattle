@@ -153,6 +153,8 @@ export interface GameState {
 	// The best points a team has reached on each problem (see pointsForSubmission
 	// in src/server.ts): resubmitting only raises the team's score if it beats this.
 	bestScore: Record<TeamId, Map<string, number>>; // task_id -> points
+	// Match screens: the tests behind each best score, for the result screen.
+	bestTests: Record<TeamId, Map<string, { passed: number; total: number }>>; // task_id -> tests
 	// The per-team submit lock (see `game:submit` in src/server.ts): whether a
 	// submission is being graded, and when the team may next submit.
 	submitting: Record<TeamId, boolean>;
@@ -232,6 +234,16 @@ const secondsUntil = (time: number) => Math.max(0, Math.ceil((time - Date.now())
 // receiving it sees the match: everything a client needs to render it, minus
 // the server-only timers and the other team's votes. Each team gets its own
 // copy, sent to its own room (see broadcastState in src/server.ts).
+// One team's best points per question, keyed by task id, with the tests passed.
+function questionPointsOf(game: GameState, team: TeamId) {
+	const points: Record<string, { points: number; passed: number; total: number }> = {};
+	for (const [taskId, best] of game.bestScore[team]) {
+		const tests = game.bestTests[team].get(taskId);
+		if (tests) points[taskId] = { points: best, ...tests };
+	}
+	return points;
+}
+
 export function serializeGame(game: GameState, team: TeamId) {
 	const plan = matchPlan(teamSizeOf(game));
 	const roster = teamRoster(game, team);
@@ -262,6 +274,9 @@ export function serializeGame(game: GameState, team: TeamId) {
 		players: [...game.players.values()],
 		forfeitVotes: { a: game.forfeitVotes.a.size, b: game.forfeitVotes.b.size },
 		solved: { a: [...game.solved.a], b: [...game.solved.b] },
+		// Match screens: each team's best points per question and the tests
+		// behind them, for the result screen's breakdown. Both teams see both.
+		questionPoints: { a: questionPointsOf(game, 'a'), b: questionPointsOf(game, 'b') },
 	};
 }
 
@@ -387,6 +402,7 @@ export async function createGame(req: Request, res: Response, next: NextFunction
 			forfeitVotes: { a: new Set(), b: new Set() },
 			solved: { a: new Set(), b: new Set() },
 			bestScore: { a: new Map(), b: new Map() },
+			bestTests: { a: new Map(), b: new Map() },
 			submitting: { a: false, b: false },
 			cooldownUntil: { a: 0, b: 0 },
 			lastChatAt: new Map(),
