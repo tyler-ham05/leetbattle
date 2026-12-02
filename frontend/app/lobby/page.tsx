@@ -8,6 +8,7 @@ import HomeTopBar from '../_home/components/topbar';
 import { LOBBY_SERVICE_URL, hostLobby } from '../lobby/host-lobby';
 import { useOpenLobbies } from './open-lobbies';
 import type { OpenLobby } from './open-lobbies';
+import { takeCustomMatchIntro } from './intro';
 
 // Custom Match (/lobby): the Arena design. Every open public lobby is a tile,
 // the first tile is Create lobby (it flips over to who can join), and a code
@@ -27,7 +28,7 @@ const SHOW_CODE_MS = 900;
 // US-9-T-2: the code is checked against LobbyService before the player is
 // sent anywhere. Custom Match: typed into four big boxes; only characters a
 // code can have are taken (no I, O, 0 or 1), upper-cased as they're typed.
-function CodeBoxes() {
+function CodeBoxes({ intro }: { intro: boolean }) {
 	const router = useRouter();
 	const [code, setCode] = useState('');
 	const [focused, setFocused] = useState(false);
@@ -66,7 +67,7 @@ function CodeBoxes() {
 						<span
 							key={index}
 							data-testid="code-box"
-							className={`lb-cm-box relative flex h-[98px] w-20 items-center justify-center rounded-lg border bg-surface text-[50px] font-extrabold ${complete ? 'lb-cm-lit border-primary' : focused && index === code.length ? 'border-muted bg-raised' : 'border-line'}`}
+							className={`${intro ? 'lb-cm-box' : ''} relative flex h-[98px] w-20 items-center justify-center rounded-lg border bg-surface text-[50px] font-extrabold ${complete ? 'lb-cm-lit border-primary' : focused && index === code.length ? 'border-muted bg-raised' : 'border-line'}`}
 							style={{ animationDelay: `${complete ? index * 0.08 : 0.55 + index * 0.07}s` }}
 						>
 							{code[index] && <span className="lb-cm-ch">{code[index]}</span>}
@@ -109,11 +110,11 @@ function TeamBars({ label, seats, filled, colour, team }: { label: string; seats
 
 // One open lobby: host, size, Join or Full, the players and each team's bars,
 // with the team size behind it.
-function LobbyTile({ lobby, delay, onJoin }: { lobby: OpenLobby; delay: string; onJoin: () => void }) {
+function LobbyTile({ lobby, delay, rise, onJoin }: { lobby: OpenLobby; delay: string; rise: boolean; onJoin: () => void }) {
 	const full = lobby.playerCount >= lobby.seats;
 	const nudge = NUDGE[lobby.teamSize] ? ({ '--lb-nudge': NUDGE[lobby.teamSize] } as CSSProperties) : undefined;
 	return (
-		<li className={`lb-cm-tile lb-cm-rise ${TILE} flex flex-col border-line bg-surface px-6 py-6 hover:border-primary/45 ${full ? 'lb-cm-full' : ''}`} style={{ animationDelay: delay }}>
+		<li className={`lb-cm-tile ${rise ? 'lb-cm-rise' : ''} ${TILE} flex flex-col border-line bg-surface px-6 py-6 hover:border-primary/45 ${full ? 'lb-cm-full' : ''}`} style={{ animationDelay: delay }}>
 			<span aria-hidden="true" className="lb-cm-giant font-mono">
 				<span style={nudge}>{lobby.teamSize}</span>
 				<span>v</span>
@@ -152,7 +153,7 @@ const VISIBILITY_NOTE = {
 
 // Create lobby: the first tile. It flips over to who can join; Create hosts
 // the lobby, writes its code onto the card with the pen wipe, then opens it.
-function CreateTile() {
+function CreateTile({ intro }: { intro: boolean }) {
 	const router = useRouter();
 	const [turned, setTurned] = useState(false);
 	const [visibility, setVisibility] = useState<'public' | 'code'>('public');
@@ -192,7 +193,7 @@ function CreateTile() {
 	);
 
 	return (
-		<li className="lb-cm-flip lb-cm-rise" data-turned={turned} style={{ animationDelay: '0.35s' }}>
+		<li className={`lb-cm-flip ${intro ? 'lb-cm-rise' : ''}`} data-turned={turned} style={{ animationDelay: '0.35s' }}>
 			<div className="lb-cm-card">
 				<div data-face="front" inert={turned} className="lb-cm-face">
 					<button
@@ -245,6 +246,8 @@ function CreateTile() {
 function CustomMatchContent() {
 	const router = useRouter();
 	const { lobbies, failed } = useOpenLobbies();
+	// The opening plays only when the home menu opened the page (read once).
+	const [intro] = useState(takeCustomMatchIntro);
 	// The lobbies in the first answer rise in one after another; any that
 	// arrive later rise in on their own.
 	const firstBatch = useRef<Set<string> | null>(null);
@@ -256,21 +259,21 @@ function CustomMatchContent() {
 			<main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-11 px-[clamp(20px,6vw,96px)] pt-[clamp(28px,7vh,76px)] pb-16">
 				<header className="flex flex-wrap items-end justify-between gap-10">
 					<h1 className="relative m-0 inline-block text-[clamp(48px,6vw,76px)] leading-[0.95] font-black tracking-[-0.055em]">
-						<span className="lb-cm-word inline-block">Custom Match</span>
-						<span aria-hidden="true" className="lb-cm-tip" />
+						<span className={`${intro ? 'lb-cm-word' : ''} inline-block`}>Custom Match</span>
+						{intro && <span aria-hidden="true" className="lb-cm-tip" />}
 					</h1>
-					<CodeBoxes />
+					<CodeBoxes intro={intro} />
 				</header>
 
 				<ul aria-label="Lobbies" className="m-0 grid list-none auto-rows-[212px] gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
-					<CreateTile />
+					<CreateTile intro={intro} />
 					{failed ? (
 						<li role="status" className="flex flex-col justify-center gap-3 px-7 sm:col-span-1 lg:col-span-2">
 							<span className="text-[28px] font-black tracking-[-0.04em]">Couldn&apos;t load lobbies</span>
 							<span className="text-base text-muted">You can still create a lobby or join one by its code.</span>
 						</li>
 					) : lobbies && lobbies.length === 0 ? (
-						<li className="lb-cm-rise flex flex-col justify-center gap-3 px-7 sm:col-span-1 lg:col-span-2" style={{ animationDelay: '0.5s' }}>
+						<li className={`${intro ? 'lb-cm-rise' : ''} flex flex-col justify-center gap-3 px-7 sm:col-span-1 lg:col-span-2`} style={{ animationDelay: '0.5s' }}>
 							<span className="text-[30px] font-black tracking-[-0.04em]">Nobody is hosting right now.</span>
 							<span className="text-base text-muted">Your lobby will be the first tile here.</span>
 						</li>
@@ -280,6 +283,8 @@ function CustomMatchContent() {
 								key={lobby.code}
 								lobby={lobby}
 								delay={firstBatch.current?.has(lobby.code) ? `${0.45 + index * 0.09}s` : '0s'}
+								// A lobby that turns up later always rises in; the first ones only with the opening.
+								rise={intro || !firstBatch.current?.has(lobby.code)}
 								onJoin={() => router.push(`/lobby/${lobby.code}`)}
 							/>
 						))

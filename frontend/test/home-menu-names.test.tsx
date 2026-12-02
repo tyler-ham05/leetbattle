@@ -147,3 +147,31 @@ describe('home menu: three ways to play', () => {
 		expect(push).toHaveBeenCalledWith('/ladder');
 	});
 });
+
+// Custom Match plays its opening only when it's opened from here
+// (pseudocode: test/custom-match-page-test-pseudo.md, "The opening plays...").
+describe('home menu sets off the Custom Match opening', () => {
+	afterEach(() => sessionStorage.clear());
+	const marked = () => sessionStorage.getItem('lb-cm-intro') === '1';
+
+	it('sets it off when Custom Match is clicked', async () => {
+		render(<HomeActions />);
+		await userEvent.click(link('Custom Match'));
+		expect(marked()).toBe(true);
+	});
+
+	it('sets it off when Custom Match is opened with Enter', async () => {
+		render(<HomeActions />);
+		await userEvent.keyboard('{ArrowDown}');
+		(document.activeElement as HTMLElement | null)?.blur();
+		await userEvent.keyboard('{Enter}');
+		expect(marked()).toBe(true);
+	});
+
+	it('does not set it off from the other rows', async () => {
+		render(<HomeActions />);
+		await userEvent.click(link('Play'));
+		await userEvent.click(link('Practice'));
+		expect(marked()).toBe(false);
+	});
+});
