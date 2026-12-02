@@ -59,7 +59,9 @@ Run these from the project root unless instructed otherwise
 - Start the test PostgressSQL server, frontend, and services: `npm run start`
   - The Docker daemon must be running
   - Run this command in the background
-- Run tests: `<coming soon>`
+- Run tests: `npm run test`
+  - The Docker daemon must be running (starts the test PostgreSQL server first)
+  - Runs each service's and the frontend's test suite in turn; see scripts.md
 
 Run this command individually for frontend and service
 - Auto-fix lint errors: `npx eslint --fix`
