@@ -18,14 +18,9 @@ function JoinContent() {
 	const [error, setError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
 
-	// Only characters a code can have reach the field, and never more than four.
-	// Upper-cased here, at the one place the value is set: codes are drawn from
-	// an upper-case alphabet and looked up case-sensitively, and the field's
-	// `uppercase` class only changes how the value looks, so a code typed in
-	// lower case would look right and still miss. LobbyService's alphabet leaves
-	// out I, O, 0 and 1 (easy to mix up), so those are dropped as they're typed.
+	// Only letters and digits reach the field, and never more than four of them.
 	function handleChange(event: ChangeEvent<HTMLInputElement>) {
-		setCode(event.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, '').slice(0, 4));
+		setCode(event.target.value.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4));
 	}
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
