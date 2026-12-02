@@ -18,6 +18,7 @@ vi.mock('../app/login/context', () => ({
 }));
 
 import CustomMatchPage from '../app/lobby/page';
+import { markCustomMatchIntro } from '../app/lobby/intro';
 import { LOBBY_SERVICE_URL } from '../app/lobby/host-lobby';
 
 const css = fs.readFileSync(path.resolve(__dirname, '../app/globals.css'), 'utf8');
@@ -63,6 +64,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.useRealTimers();
 	localStorage.clear();
+	sessionStorage.clear();
 });
 
 describe('heading', () => {
@@ -72,8 +74,10 @@ describe('heading', () => {
 		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Custom Match');
 	});
 
+	// The opening plays when the home menu opened the page (see "the opening" below).
 	it('draws in with the pen wipe', () => {
 		fakeLobbyService();
+		markCustomMatchIntro();
 		render(<CustomMatchPage />);
 		const heading = screen.getByRole('heading', { level: 1 });
 		expect([heading.querySelector('.lb-cm-word') !== null, heading.querySelector('.lb-cm-tip') !== null]).toEqual([true, true]);
@@ -471,5 +475,60 @@ describe('motion and look', () => {
 		await tile('vefvev2');
 		const mono = Array.from(screen.getByRole('main').querySelectorAll('.font-mono, .lb-cm-giant'));
 		expect(mono.every((el) => el.hasAttribute('data-code-boxes') || el.classList.contains('lb-cm-giant'))).toBe(true);
+	});
+});
+
+// The opening plays only when the player clicks into Custom Match from the
+// home menu (pseudocode: "The opening plays only when the player clicks into
+// Custom Match"). The home menu's side is in home-menu-names.test.tsx.
+describe('the opening', () => {
+	const heading = () => screen.getByRole('heading', { level: 1 });
+
+	it('draws the heading in when the home menu opened the page', () => {
+		fakeLobbyService();
+		markCustomMatchIntro();
+		render(<CustomMatchPage />);
+		expect(heading().querySelector('.lb-cm-word')).not.toBeNull();
+	});
+
+	it('shows the heading settled when opened any other way', () => {
+		fakeLobbyService();
+		render(<CustomMatchPage />);
+		expect([heading().querySelector('.lb-cm-word'), heading().querySelector('.lb-cm-tip')]).toEqual([null, null]);
+	});
+
+	it('does not raise the code boxes in when opened any other way', () => {
+		fakeLobbyService();
+		render(<CustomMatchPage />);
+		expect(boxes().some((box) => box.className.includes('lb-cm-box'))).toBe(false);
+	});
+
+	it('does not raise the first tiles in when opened any other way', async () => {
+		fakeLobbyService();
+		render(<CustomMatchPage />);
+		expect((await tile('vefvev2')).className).not.toContain('lb-cm-rise');
+	});
+
+	it('still raises in a lobby that turns up on a later refresh', async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const mock = fakeLobbyService();
+		render(<CustomMatchPage />);
+		await tile('vefvev2');
+		mock.mockImplementation(async (url: string | URL | Request) => (String(url) === `${LOBBY_SERVICE_URL}/lobbies`
+			? jsonResponse({ lobbies: [...LOBBIES, { code: 'JK23', host: 'latecomer', teamSize: 1, playerCount: 1, seats: 2, teamA: 1, teamB: 0 }] })
+			: jsonResponse({}, 404)));
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(5000);
+		});
+		expect((await tile('latecomer')).className).toContain('lb-cm-rise');
+	});
+
+	it('plays once: opening the page again shows it settled', () => {
+		fakeLobbyService();
+		markCustomMatchIntro();
+		const { unmount } = render(<CustomMatchPage />);
+		unmount();
+		render(<CustomMatchPage />);
+		expect(heading().querySelector('.lb-cm-word')).toBeNull();
 	});
 });

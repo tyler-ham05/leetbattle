@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import CodeRain from './code-rain';
+import { CUSTOM_MATCH, markCustomMatchIntro } from '../../lobby/intro';
 
 // Home menu: the ways to play, then the player's profile. The Ladder is the
 // main way, so it is "Play" and comes first; lobbies (the Lobbies page) are
@@ -41,7 +42,10 @@ export default function HomeActions() {
 			}
 			// A focused row opens itself; with nothing focused, Enter opens the selected row.
 			const nothingFocused = !document.activeElement || document.activeElement === document.body;
-			if (e.key === 'Enter' && nothingFocused) router.push(MENU[selectedRef.current].href);
+			if (e.key === 'Enter' && nothingFocused) {
+				if (MENU[selectedRef.current].href === CUSTOM_MATCH) markCustomMatchIntro();
+				router.push(MENU[selectedRef.current].href);
+			}
 		};
 		window.addEventListener('keydown', onKey);
 		return () => window.removeEventListener('keydown', onKey);
@@ -63,6 +67,8 @@ export default function HomeActions() {
 									rows.current[i] = el;
 								}}
 								href={option.href}
+								// Custom Match plays its opening only when it's opened from here.
+								onClick={option.href === CUSTOM_MATCH ? markCustomMatchIntro : undefined}
 								data-selected={i === selected}
 								onMouseEnter={() => select(i)}
 								onFocus={() => select(i)}
