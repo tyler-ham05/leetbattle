@@ -1,6 +1,6 @@
 'use client';
 import { useEditor } from '../context';
-import OutputBlock, { CaseOutputBlocks, isErrorVerdict } from './output-block';
+import OutputBlock, { isErrorVerdict } from './output-block';
 
 export default function ResultsPanel() {
 	const { submitResult, submitError } = useEditor();
@@ -30,13 +30,8 @@ export default function ResultsPanel() {
 				{!errored && submitResult.response !== null && <OutputBlock label="Your output">{submitResult.response}</OutputBlock>}
 			</div>
 			{errored && <OutputBlock label="Error" className="mt-3">{failingCase?.stderr || submitResult.response || ''}</OutputBlock>}
-			{/* What the player's code printed on each case that ran (US-8-T-3). */}
-			{submitResult.cases?.map((ran, index) => (
-				<div key={index} className="mt-4">
-					<p className={`text-xs font-medium ${ran.verdict === 'Accepted' ? 'text-primary' : 'text-danger'}`}>Case {index + 1}: {ran.verdict}</p>
-					<CaseOutputBlocks stdout={ran.stdout} stderr={ran.stderr} errored={isErrorVerdict(ran.verdict)} />
-				</div>
-			))}
+			{/* Submit shows its verdict and the count, not every case: Run's case tabs
+			    already show each case's Stdout and Stderr. */}
 		</section>
 	);
 }

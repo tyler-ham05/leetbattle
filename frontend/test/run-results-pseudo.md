@@ -39,3 +39,16 @@
 ## Long output scrolls (AC7)
 - An output block should have a maximum height
 - An output block should scroll vertically inside itself (overflow-y auto)
+
+## Submit shows the verdict and the count, not every case (match screens follow-up)
+(After an Accepted Submit the panel listed "Case 1: Accepted", "Case 2: Accepted", ... with each case's output: too much to read. A Submit now shows its verdict and "Passed x / x"; a failed one still shows the failing case. Run keeps its per-case tabs with Stdout and Stderr.)
+- After an Accepted Submit, the panel should show "Passed" with "3 / 3"
+- After an Accepted Submit, the panel should not list the cases ("Case 1: Accepted")
+- After a Wrong Answer Submit, the panel should not list the cases either
+- After a Submit, the panel should show no per-case "Stdout" blocks
+- After a match Submit (through the game socket), the panel should show the grading's "Passed" count
+- After a match Submit, the panel should not list the cases
+
+## Existing tests this task changes
+- "shows a Stdout block for each case that ran after Submit" is retired: Submit no longer lists each case
+- "shows the Stdout block from a match Submit's grading" is retired for the same reason; the match Submit's grading still shows, as its "Passed" count
