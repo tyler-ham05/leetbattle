@@ -50,7 +50,12 @@ interface LobbySocketContextValue {
 	error: LobbyError | null;
 	matchReadiness: LobbyReadiness | null;
 	gameStarted: GameStarted | null;
+	// True once LobbyService closed the lobby under the player (everyone left,
+	// or it timed out); the lobby page sends them home.
+	closed: boolean;
 	connect: (_code?: string) => Socket | null;
+	// Leaves the lobby for good: tells LobbyService, drops the socket and forgets the lobby.
+	leave: () => void;
 	clearError: () => void;
 }
 
@@ -71,6 +76,8 @@ export function LobbySocketProvider({ children }: { children: ReactNode }) {
 	const [error, setError] = useState<LobbyError | null>(null);
 	const [matchReadiness, setMatchReadiness] = useState<LobbyReadiness | null>(null);
 	const [gameStarted, setGameStarted] = useState<GameStarted | null>(null);
+	const [closed, setClosed] = useState(false);
+	const startedRef = useRef(false);
 	const socketRef = useRef<{ userId: string; code?: string; socket: Socket } | null>(null);
 
 	// US-9-T-1: each lobby has its own socket URL, /lobby/<code>.
@@ -99,7 +106,10 @@ export function LobbySocketProvider({ children }: { children: ReactNode }) {
 		});
 		nextSocket.on('lobby:error', (nextError: LobbyError) => setError(nextError));
 		nextSocket.on('lobby:ready-for-match', (readiness: LobbyReadiness) => setMatchReadiness(readiness));
-		nextSocket.on('lobby:game-started', (started: GameStarted) => setGameStarted(started));
+		nextSocket.on('lobby:game-started', (started: GameStarted) => {
+			startedRef.current = true;
+			setGameStarted(started);
+		});
 		nextSocket.on('connect_error', (connectError: Error) => {
 			// US-9-T-1: LobbyService refuses a lobby it cannot let the player
 			// into while connecting; the refusal's code is the error message.
@@ -119,12 +129,21 @@ export function LobbySocketProvider({ children }: { children: ReactNode }) {
 			// LobbyService closes the lobby socket once the game starts. Forget it, so
 			// coming back to the lobby after the match opens a fresh connection
 			// instead of reusing the closed one.
-			if (reason === 'io server disconnect' && socketRef.current?.socket === nextSocket) socketRef.current = null;
+			if (reason === 'io server disconnect' && socketRef.current?.socket === nextSocket) {
+				socketRef.current = null;
+				// A server close with no match started means the lobby is gone.
+				if (!startedRef.current) setClosed(true);
+			}
 		});
 		socketRef.current = { userId: user.id, code, socket: nextSocket };
 		setSocket(nextSocket);
 		setConnected(false);
 		setGameStarted(null);
+		// Nothing of the previous lobby may show while this one connects.
+		setLobby(null);
+		setMatchReadiness(null);
+		setClosed(false);
+		startedRef.current = false;
 		nextSocket.connect();
 		return nextSocket;
 	}, [user]);
@@ -141,9 +160,23 @@ export function LobbySocketProvider({ children }: { children: ReactNode }) {
 		setGameStarted(null);
 	}, [user]);
 
+	const leave = useCallback(() => {
+		const current = socketRef.current?.socket;
+		if (current?.connected) current.emit('lobby:leave');
+		current?.disconnect();
+		socketRef.current = null;
+		setSocket(null);
+		setConnected(false);
+		setLobby(null);
+		setError(null);
+		setMatchReadiness(null);
+		setGameStarted(null);
+		setClosed(false);
+	}, []);
+
 	const clearError = useCallback(() => setError(null), []);
 	return (
-		<LobbySocketContext.Provider value={{ socket, connected, lobby, error, matchReadiness, gameStarted, connect, clearError }}>
+		<LobbySocketContext.Provider value={{ socket, connected, lobby, error, matchReadiness, gameStarted, closed, connect, leave, clearError }}>
 			{children}
 		</LobbySocketContext.Provider>
 	);
