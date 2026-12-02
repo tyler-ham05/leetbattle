@@ -252,3 +252,42 @@ describe('GET /lobbies lists the open public lobbies', () => {
 		expect(await listed()).toEqual([]);
 	});
 });
+
+// Custom Match tiles: each team's seats, for the team-coloured bars.
+interface TeamCounts {
+	teamA: number;
+	teamB: number;
+}
+
+describe('GET /lobbies gives each team\'s seats', () => {
+	const firstListed = async () => (await listed())[0] as ListedLobby & TeamCounts;
+
+	it('gives how many players are on team a', async () => {
+		const { socket } = await hostAndConnect('team-a-host');
+		await emitAndWaitForState(socket, 'lobby:join-team', 'a', (state) => state.players.some((player) => player.team === 'a'));
+		expect((await firstListed()).teamA).toBe(1);
+	});
+
+	it('gives how many players are on team b', async () => {
+		const { code } = await hostAndConnect('team-b-host');
+		const guest = await joinPlayer(code, 'team-b-guest');
+		await emitAndWaitForState(guest, 'lobby:join-team', 'b', (state) => state.players.some((player) => player.team === 'b'));
+		expect((await firstListed()).teamB).toBe(1);
+	});
+
+	it('counts a player with no team in playerCount but in neither team', async () => {
+		// The host and a guest are in the lobby; neither has picked a team.
+		const { code } = await hostAndConnect('no-team-host');
+		await joinPlayer(code, 'no-team-guest');
+		const lobby = await firstListed();
+		expect([lobby.playerCount, lobby.teamA, lobby.teamB]).toEqual([2, 0, 0]);
+	});
+
+	it('moves a player from team a to team b', async () => {
+		const { socket } = await hostAndConnect('switch-host');
+		await emitAndWaitForState(socket, 'lobby:join-team', 'a', (state) => state.players.some((player) => player.team === 'a'));
+		await emitAndWaitForState(socket, 'lobby:join-team', 'b', (state) => state.players.some((player) => player.team === 'b'));
+		const lobby = await firstListed();
+		expect([lobby.teamA, lobby.teamB]).toEqual([0, 1]);
+	});
+});

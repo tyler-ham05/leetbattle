@@ -1539,3 +1539,49 @@ html.lb-intro-seen { --lb-intro-delay: 0.1s; }
   .lb-pc-cast, .lb-pc-zone::before { animation: none; transition: none; }
   .lb-pc-cast { transform: translateY(40px); }
 }
+
+/* Custom Match (/lobby): the Arena design. The heading draws in once with the
+   pen wipe (its own classes: the landing's wait for the intro and blink
+   forever); the bar blinks three times, then fades. */
+.lb-cm-word { clip-path: inset(-10% 100% -10% 0); animation: lb-cm-wipe 0.8s cubic-bezier(0.6, 0.05, 0.4, 0.95) 0.15s forwards; }
+.lb-cm-tip { position: absolute; top: -8%; height: 116%; left: 0; width: 100%; transform: translateX(-100%); pointer-events: none; animation: lb-cm-tip 0.8s cubic-bezier(0.6, 0.05, 0.4, 0.95) 0.15s forwards, lb-cm-fade 0.4s ease 3.4s forwards; }
+.lb-cm-tip::after { content: ''; position: absolute; top: 0; bottom: 0; left: 100%; width: 5px; margin-left: 12px; border-radius: 2px; background: var(--lb-primary); animation: lb-caret 1.06s linear 3 0.95s; }
+@keyframes lb-cm-wipe { to { clip-path: inset(-10% -0.15em -10% 0); } }
+@keyframes lb-cm-tip { to { transform: translateX(0); } }
+@keyframes lb-cm-fade { to { opacity: 0; } }
+/* The four code boxes: letters drop in; at four the boxes light in turn. */
+.lb-cm-box { animation: lb-cm-box-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; transition: border-color 0.25s, background-color 0.25s; }
+.lb-cm-ch { display: inline-block; animation: lb-cm-drop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.lb-cm-bar { position: absolute; left: 50%; top: 22%; bottom: 22%; width: 5px; margin-left: -2px; border-radius: 2px; background: var(--lb-primary); animation: lb-caret 1.06s linear infinite; }
+.lb-cm-lit { animation: lb-cm-lit 0.9s ease-out both; }
+.lb-cm-go { animation: lb-cm-go 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes lb-cm-box-in { from { opacity: 0; transform: translateY(16px) rotateX(-40deg); } to { opacity: 1; transform: none; } }
+@keyframes lb-cm-drop { 0% { opacity: 0; transform: translateY(-30px) scale(0.8); } 70% { opacity: 1; transform: translateY(3px) scale(1.04); } 100% { transform: none; } }
+@keyframes lb-cm-lit { 0% { border-color: var(--lb-line); box-shadow: 0 0 0 0 transparent; } 40% { border-color: var(--lb-primary); box-shadow: 0 0 0 6px color-mix(in oklab, var(--lb-primary) 20%, transparent); } 100% { border-color: var(--lb-primary); box-shadow: 0 0 0 0 transparent; } }
+@keyframes lb-cm-go { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+/* The tiles: they rise in once, lift on hover with a sheen across them, and
+   the team size sits behind them, sized from the tile's width. */
+.lb-cm-tile { container-type: inline-size; transition: border-color 0.3s, transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s; }
+.lb-cm-tile:hover { transform: translateY(-4px); box-shadow: 0 24px 50px -26px rgb(0 0 0 / 0.9); }
+.lb-cm-tile::before { content: ''; position: absolute; inset: -40%; background: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.06) 50%, transparent 58%); transform: translateX(-70%); transition: transform 1s cubic-bezier(0.2, 0.8, 0.2, 1); pointer-events: none; }
+.lb-cm-tile:hover::before { transform: translateX(70%); }
+.lb-cm-rise { animation: lb-cm-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes lb-cm-rise { from { opacity: 0; transform: scale(0.9) translateY(18px); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
+.lb-cm-full { filter: saturate(0.25); opacity: 0.6; }
+.lb-cm-giant { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: flex; font-size: 56cqw; justify-content: center; align-items: center; line-height: 1; font-weight: 800; letter-spacing: -0.03em; color: var(--lb-ink); -webkit-text-stroke: 0.045em var(--lb-ink); paint-order: stroke fill; opacity: 0.018; pointer-events: none; transition: opacity 0.45s, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.lb-cm-giant > span { transform: translateX(var(--lb-nudge, 0)); }
+.lb-cm-tile:hover .lb-cm-giant { opacity: 0.035; transform: translateY(-50%) scale(1.03); }
+/* Create lobby flips over to who can join. */
+.lb-cm-flip { perspective: 1100px; }
+.lb-cm-card { position: relative; height: 100%; transform-style: preserve-3d; transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.lb-cm-flip[data-turned="true"] .lb-cm-card { transform: rotateY(180deg); }
+.lb-cm-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.lb-cm-back { transform: rotateY(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .lb-cm-card { transition: none; }
+  .lb-cm-word { clip-path: none; animation: none; }
+  .lb-cm-tip { display: none; }
+  .lb-cm-rise, .lb-cm-box, .lb-cm-ch, .lb-cm-lit, .lb-cm-go, .lb-cm-bar { animation: none; }
+  .lb-cm-tile, .lb-cm-giant { transition: none; }
+  .lb-cm-tile::before { display: none; }
+}

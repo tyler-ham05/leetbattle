@@ -24,7 +24,8 @@ afterEach(() => {
 });
 
 const codeField = () => screen.getByLabelText('Lobby code') as HTMLInputElement;
-const joinButton = () => screen.getByRole('button', { name: 'Join Lobby' });
+// Custom Match: the button reads "Join <code>" and only shows once four characters are in.
+const joinButton = () => screen.getByRole('button', { name: /^Join [A-Z0-9]{4}$/ });
 
 describe('US-9-2 typing a lobby code', () => {
 	// A lobby code is always four characters, so a fifth never lands in the field.
@@ -57,11 +58,6 @@ describe('US-9-2 typing a lobby code', () => {
 		render(<JoinPage />);
 		await userEvent.type(codeField(), 'AI0O1Bio');
 		expect(codeField().value).toBe('AB');
-	});
-
-	it('shows an example code a lobby could really have', () => {
-		render(<JoinPage />);
-		expect(codeField().placeholder).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/);
 	});
 });
 

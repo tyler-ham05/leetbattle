@@ -29,3 +29,9 @@
 
 // Existing tests this task changes
 // None (host-lobby.test.ts posts with no body and still gets a code-only lobby; nothing asserts the absence of GET /lobbies).
+
+// Custom Match tiles: each team's seats, for the team-coloured bars
+//  - Each listed lobby should carry how many players are on team a (teamA)
+//  - Each listed lobby should carry how many players are on team b (teamB)
+//  - A player who hasn't picked a team yet should count in playerCount but in neither teamA nor teamB
+//  - When a player moves from team a to team b, the listing should show teamA down by one and teamB up by one

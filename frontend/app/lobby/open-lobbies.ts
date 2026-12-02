@@ -12,6 +12,9 @@ export interface OpenLobby {
 	teamSize: number;
 	playerCount: number;
 	seats: number;
+	// Custom Match tiles: each team's seats (a player with no team yet is in neither).
+	teamA: number;
+	teamB: number;
 }
 
 export const REFRESH_MS = 5000;

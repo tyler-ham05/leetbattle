@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import type { ChangeEvent, FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties, ChangeEvent, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import RequireAuth from '../login/protected';
 import HomeTopBar from '../_home/components/topbar';
@@ -9,29 +9,32 @@ import { LOBBY_SERVICE_URL, hostLobby } from '../lobby/host-lobby';
 import { useOpenLobbies } from './open-lobbies';
 import type { OpenLobby } from './open-lobbies';
 
-// Lobbies page: every open public lobby, a Create lobby button, and the
-// US-9-T-2 code field, all on one page, so a player who finds nothing to join
-// can start a lobby without going back to the home page.
+// Custom Match (/lobby): the Arena design. Every open public lobby is a tile,
+// the first tile is Create lobby (it flips over to who can join), and a code
+// is typed into four big boxes, all on one page, so a player who finds
+// nothing to join can start a lobby right there.
 
-const BUTTON = 'lb-press inline-flex items-center justify-center font-bold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed';
-const PRIMARY = `${BUTTON} lb-press-lift h-12 rounded-lg bg-primary px-6 text-[15px] text-on-primary hover:brightness-105 disabled:opacity-40`;
-const OUTLINE = `${BUTTON} h-11 rounded-lg border border-line px-5 text-[15px] text-ink hover:bg-raised disabled:opacity-40`;
-const PANEL = 'rounded-lg border border-line bg-surface';
+const BUTTON = 'lb-press inline-flex items-center justify-center font-extrabold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed';
+const PRIMARY = `${BUTTON} h-10 rounded-md bg-primary px-5 text-[15px] text-on-primary hover:brightness-105 disabled:opacity-40`;
+const OUTLINE = `${BUTTON} h-10 rounded-md border border-line px-5 text-[15px] text-ink hover:bg-raised`;
+const TILE = 'relative overflow-hidden rounded-lg border';
 
-// US-9-T-2: checks a typed code against LobbyService before sending the
-// player anywhere, so a wrong code never opens a socket just to be refused.
-function JoinByCode() {
+// The Ladder's optical nudge for the giant digits (the 1's flag needs the most).
+const NUDGE: Record<number, string | undefined> = { 1: '0.04em', 2: '0.01em' };
+// How long the new code shows on the card before the lobby opens.
+const SHOW_CODE_MS = 900;
+
+// US-9-T-2: the code is checked against LobbyService before the player is
+// sent anywhere. Custom Match: typed into four big boxes; only characters a
+// code can have are taken (no I, O, 0 or 1), upper-cased as they're typed.
+function CodeBoxes() {
 	const router = useRouter();
 	const [code, setCode] = useState('');
+	const [focused, setFocused] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
+	const complete = code.length === 4;
 
-	// Only characters a code can have reach the field, and never more than four.
-	// Upper-cased here, at the one place the value is set: codes are drawn from
-	// an upper-case alphabet and looked up case-sensitively, and the field's
-	// `uppercase` class only changes how the value looks, so a code typed in
-	// lower case would look right and still miss. LobbyService's alphabet leaves
-	// out I, O, 0 and 1 (easy to mix up), so those are dropped as they're typed.
 	function handleChange(event: ChangeEvent<HTMLInputElement>) {
 		setCode(event.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, '').slice(0, 4));
 	}
@@ -55,72 +58,119 @@ function JoinByCode() {
 	}
 
 	return (
-		<form onSubmit={handleSubmit} className={`${PANEL} flex flex-wrap items-center gap-x-4 gap-y-3 px-6 py-5`}>
-			<label htmlFor="join-lobby-code" className="text-[15px] font-semibold">Have a code?</label>
-			<input
-				id="join-lobby-code"
-				aria-label="Lobby code"
-				value={code}
-				onChange={handleChange}
-				maxLength={4}
-				placeholder="AB23"
-				autoComplete="off"
-				className="h-11 w-32 rounded-lg border border-line bg-page px-3 text-center font-mono text-lg font-bold uppercase tracking-[0.2em] outline-none focus:border-primary"
-			/>
-			<button type="submit" disabled={submitting || code.length !== 4} className={OUTLINE}>Join Lobby</button>
-			{error && <div role="alert" className="basis-full text-sm text-danger">{error}</div>}
+		<form onSubmit={handleSubmit} className="flex flex-col gap-3">
+			<label htmlFor="join-lobby-code" className="text-[13px] font-bold tracking-[0.12em] text-muted uppercase">Have a code?</label>
+			<div className="flex gap-3.5">
+				<div data-code-boxes="" className="relative flex gap-3 font-mono [perspective:600px]">
+					{[0, 1, 2, 3].map((index) => (
+						<span
+							key={index}
+							data-testid="code-box"
+							className={`lb-cm-box relative flex h-[98px] w-20 items-center justify-center rounded-lg border bg-surface text-[50px] font-extrabold ${complete ? 'lb-cm-lit border-primary' : focused && index === code.length ? 'border-muted bg-raised' : 'border-line'}`}
+							style={{ animationDelay: `${complete ? index * 0.08 : 0.55 + index * 0.07}s` }}
+						>
+							{code[index] && <span className="lb-cm-ch">{code[index]}</span>}
+							{focused && index === code.length && <span data-pen-bar="" aria-hidden="true" className="lb-cm-bar" />}
+						</span>
+					))}
+					<input
+						id="join-lobby-code"
+						aria-label="Lobby code"
+						value={code}
+						onChange={handleChange}
+						onFocus={() => setFocused(true)}
+						onBlur={() => setFocused(false)}
+						maxLength={4}
+						autoComplete="off"
+						className="absolute inset-0 cursor-text opacity-0"
+					/>
+				</div>
+				{complete && (
+					<button type="submit" disabled={submitting} className={`${BUTTON} lb-cm-go h-[98px] rounded-lg bg-primary px-6 text-[17px] text-on-primary hover:brightness-105`}>
+						{`Join ${code}`}
+					</button>
+				)}
+			</div>
+			{error && <div role="alert" className="text-sm text-danger">{error}</div>}
 		</form>
 	);
 }
 
-// One open lobby: its host, mode, team size, a seat bar and Join (or Full).
-function LobbyRow({ lobby, onJoin }: { lobby: OpenLobby; onJoin: () => void }) {
-	const full = lobby.playerCount >= lobby.seats;
+// One team's seats as bars: filled for each player on it, in its colour.
+function TeamBars({ label, seats, filled, colour, team }: { label: string; seats: number; filled: number; colour: string; team: 'a' | 'b' }) {
 	return (
-		<li className={`${PANEL} grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-7 gap-y-4 px-6 py-5 sm:grid-cols-[minmax(0,1fr)_90px_200px_110px]`}>
-			<span className="flex min-w-0 flex-col gap-1">
-				<span className="truncate text-[19px] font-bold">{`${lobby.host}'s lobby`}</span>
-				<span className="text-[13px] text-muted">Classic</span>
+		<span role="img" aria-label={`${label}: ${filled} of ${seats}`} data-team={team} className="flex flex-1 gap-1">
+			{Array.from({ length: seats }, (_, seat) => (
+				<span key={seat} data-cell="" data-filled={seat < filled} className={`h-2.5 flex-1 transition-colors duration-500 ${seat < filled ? colour : 'bg-line'}`} style={{ transitionDelay: `${seat * 0.06}s` }} />
+			))}
+		</span>
+	);
+}
+
+// One open lobby: host, size, Join or Full, the players and each team's bars,
+// with the team size behind it.
+function LobbyTile({ lobby, delay, onJoin }: { lobby: OpenLobby; delay: string; onJoin: () => void }) {
+	const full = lobby.playerCount >= lobby.seats;
+	const nudge = NUDGE[lobby.teamSize] ? ({ '--lb-nudge': NUDGE[lobby.teamSize] } as CSSProperties) : undefined;
+	return (
+		<li className={`lb-cm-tile lb-cm-rise ${TILE} flex flex-col border-line bg-surface px-6 py-6 hover:border-primary/45 ${full ? 'lb-cm-full' : ''}`} style={{ animationDelay: delay }}>
+			<span aria-hidden="true" className="lb-cm-giant font-mono">
+				<span style={nudge}>{lobby.teamSize}</span>
+				<span>v</span>
+				<span style={nudge}>{lobby.teamSize}</span>
 			</span>
-			<span className="text-[17px] font-bold max-sm:hidden">{`${lobby.teamSize}v${lobby.teamSize}`}</span>
-			<span className="flex flex-col gap-2 max-sm:hidden">
-				<span className="text-sm font-semibold">{`${lobby.playerCount} / ${lobby.seats} players`}</span>
-				<span aria-hidden="true" className="flex gap-1">
-					{Array.from({ length: lobby.seats }, (_, seat) => (
-						<span key={seat} data-seat-bar="" data-filled={seat < lobby.playerCount} className={`h-1.5 flex-1 ${seat < lobby.playerCount ? 'bg-primary' : 'bg-line'}`} />
-					))}
+			<div className="relative flex items-start justify-between gap-3">
+				<div className="flex min-w-0 flex-col gap-1.5">
+					<span className="truncate text-2xl font-black tracking-[-0.03em]">{lobby.host}</span>
+					<span className="text-[13px] text-muted">{`${lobby.teamSize}v${lobby.teamSize} Classic`}</span>
+				</div>
+				<button
+					type="button"
+					onClick={onJoin}
+					disabled={full}
+					aria-label={full ? `${lobby.host}'s lobby is full` : `Join ${lobby.host}'s lobby`}
+					className={`${BUTTON} h-[38px] shrink-0 rounded-md border px-4 text-sm ${full ? 'border-line text-muted' : 'border-primary/50 bg-primary/10 text-primary hover:bg-primary hover:text-on-primary'}`}
+				>
+					{full ? 'Full' : 'Join'}
+				</button>
+			</div>
+			<div className="relative mt-auto flex flex-col gap-2.5">
+				<span className="text-sm font-bold">{`${lobby.playerCount} / ${lobby.seats} players`}</span>
+				<span className="flex gap-3.5">
+					<TeamBars label="Team 1" seats={lobby.teamSize} filled={lobby.teamA} colour="bg-primary" team="a" />
+					<TeamBars label="Team 2" seats={lobby.teamSize} filled={lobby.teamB} colour="bg-secondary" team="b" />
 				</span>
-			</span>
-			<button
-				type="button"
-				onClick={onJoin}
-				disabled={full}
-				aria-label={full ? `${lobby.host}'s lobby is full` : `Join ${lobby.host}'s lobby`}
-				className={`${BUTTON} h-11 rounded-lg border text-[15px] ${full ? 'border-line text-muted' : 'border-primary/50 bg-primary/10 text-primary hover:bg-primary hover:text-on-primary'}`}
-			>
-				{full ? 'Full' : 'Join'}
-			</button>
+			</div>
 		</li>
 	);
 }
 
 const VISIBILITY_NOTE = {
-	public: 'It shows in Open lobbies, and friends can still use the code.',
-	code: 'Hidden from Open lobbies. Share the code to invite people.',
+	public: 'Shows here as a tile for everyone.',
+	code: 'Only people with the code.',
 };
 
-// Create lobby: who can join (anyone, from the list, or only with the code), then host.
-function CreateDialog({ onClose }: { onClose: () => void }) {
+// Create lobby: the first tile. It flips over to who can join; Create hosts
+// the lobby, writes its code onto the card with the pen wipe, then opens it.
+function CreateTile() {
 	const router = useRouter();
+	const [turned, setTurned] = useState(false);
 	const [visibility, setVisibility] = useState<'public' | 'code'>('public');
 	const [error, setError] = useState<string | null>(null);
 	const [creating, setCreating] = useState(false);
+	const [made, setMade] = useState<string | null>(null);
+
+	useEffect(() => {
+		if (!made) return;
+		const open = setTimeout(() => router.push(`/lobby/${made}`), SHOW_CODE_MS);
+		return () => clearTimeout(open);
+	}, [made, router]);
 
 	async function create() {
 		setError(null);
 		setCreating(true);
 		try {
-			router.push(`/lobby/${await hostLobby(visibility)}`);
+			setMade(await hostLobby(visibility));
 		} catch (failure) {
 			setError((failure as Error).message === 'already-in-lobby'
 				? 'You are already in a lobby. Leave it before hosting another.'
@@ -129,103 +179,121 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
 		}
 	}
 
-	// The options have no border of their own: the box around both has one,
-	// so no edge is ever covered, and one highlight slides behind the pick.
 	const option = (value: 'public' | 'code', label: string) => (
 		<button
 			type="button"
 			role="radio"
 			aria-checked={visibility === value}
 			onClick={() => setVisibility(value)}
-			className={`${BUTTON} relative h-10 flex-1 rounded-md px-4 text-sm transition-colors duration-200 motion-reduce:transition-none ${visibility === value ? 'text-ink' : 'text-muted hover:text-ink'}`}
+			className={`${BUTTON} relative h-[38px] flex-1 rounded-md px-3 text-sm font-bold transition-colors duration-200 motion-reduce:transition-none ${visibility === value ? 'text-ink' : 'text-muted hover:text-ink'}`}
 		>
 			{label}
 		</button>
 	);
 
 	return (
-		<div className="fixed inset-0 z-40 flex items-center justify-center bg-page/75 px-4">
-			<div role="dialog" aria-modal="true" aria-labelledby="create-lobby-title" className={`${PANEL} lb-enter flex w-full max-w-md flex-col gap-6 p-7`}>
-				<h2 id="create-lobby-title" className="m-0 text-[22px] font-extrabold tracking-[-0.02em]">Create lobby</h2>
-				<div className="flex flex-col gap-2.5">
-					<span id="who-can-join" className="text-[13px] font-semibold tracking-[0.1em] text-muted">WHO CAN JOIN</span>
-					<div role="radiogroup" aria-labelledby="who-can-join" className="relative flex rounded-lg border border-line bg-page p-1">
-						<span
-							aria-hidden="true"
-							data-seg-highlight=""
-							data-at={visibility}
-							className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-md bg-raised shadow-[inset_0_0_0_1px_var(--lb-muted)] transition-transform duration-200 ease-out motion-reduce:transition-none ${visibility === 'code' ? 'translate-x-full' : 'translate-x-0'}`}
-						/>
-						{option('public', 'Anyone')}
-						{option('code', 'Code only')}
-					</div>
-					<span className="text-sm text-muted">{VISIBILITY_NOTE[visibility]}</span>
+		<li className="lb-cm-flip lb-cm-rise" data-turned={turned} style={{ animationDelay: '0.35s' }}>
+			<div className="lb-cm-card">
+				<div data-face="front" inert={turned} className="lb-cm-face">
+					<button
+						type="button"
+						aria-label="Create lobby"
+						onClick={() => setTurned(true)}
+						className={`lb-cm-tile ${TILE} flex h-full w-full flex-col border-primary/45 bg-primary/[0.07] px-6 py-6 text-left text-ink hover:bg-primary/[0.11] focus-visible:outline-2 focus-visible:outline-primary`}
+					>
+						<span className="relative text-[13px] font-bold tracking-[0.12em] text-primary">YOUR OWN</span>
+						<span className="relative mt-auto text-[34px] leading-none font-black tracking-[-0.04em]">Create lobby</span>
+						<span className="relative mt-2.5 text-sm text-muted">Pick who can join, then share the code.</span>
+					</button>
 				</div>
-				{error && <div role="alert" className="text-sm text-danger">{error}</div>}
-				<div className="flex justify-end gap-3">
-					<button type="button" onClick={onClose} className={OUTLINE}>Cancel</button>
-					<button type="button" onClick={() => void create()} disabled={creating} className={`${PRIMARY} h-11`}>Create</button>
+				<div data-face="back" inert={!turned} className={`lb-cm-face lb-cm-back ${TILE} flex flex-col gap-3 border-primary/45 bg-surface px-5 py-5`}>
+					{made ? (
+						<>
+							<span className="text-[13px] font-bold tracking-[0.12em] text-muted">YOUR CODE</span>
+							<span className="relative mt-auto inline-block self-start font-mono text-[58px] leading-none font-extrabold tracking-[0.08em]">
+								<span className="lb-cm-word inline-block">{made}</span>
+								<span aria-hidden="true" className="lb-cm-tip" />
+							</span>
+							<span className="text-sm text-muted">Opening your lobby…</span>
+						</>
+					) : (
+						<>
+							<span className="text-xl leading-none font-black tracking-[-0.03em]">Who can join?</span>
+							<div role="radiogroup" aria-label="Who can join" className="relative flex rounded-lg border border-line bg-page p-1">
+								<span
+									aria-hidden="true"
+									data-seg-highlight=""
+									className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-md bg-raised shadow-[inset_0_0_0_1px_var(--lb-muted)] transition-transform duration-300 ease-out motion-reduce:transition-none ${visibility === 'code' ? 'translate-x-full' : 'translate-x-0'}`}
+								/>
+								{option('public', 'Anyone')}
+								{option('code', 'Code only')}
+							</div>
+							<span className="text-[13px] text-muted">{VISIBILITY_NOTE[visibility]}</span>
+							{error && <div role="alert" className="text-[13px] text-danger">{error}</div>}
+							<div className="mt-auto flex gap-2.5">
+								<button type="button" onClick={() => setTurned(false)} className={`${OUTLINE} flex-1`}>Back</button>
+								<button type="button" onClick={() => void create()} disabled={creating} className={`${PRIMARY} flex-[1.5]`}>Create</button>
+							</div>
+						</>
+					)}
 				</div>
 			</div>
-		</div>
+		</li>
 	);
 }
 
-function LobbiesContent() {
+function CustomMatchContent() {
 	const router = useRouter();
 	const { lobbies, failed } = useOpenLobbies();
-	const [creating, setCreating] = useState(false);
-	const openCount = lobbies?.filter((lobby) => lobby.playerCount < lobby.seats).length ?? 0;
-	const createButton = <button type="button" onClick={() => setCreating(true)} className={PRIMARY}>Create lobby</button>;
+	// The lobbies in the first answer rise in one after another; any that
+	// arrive later rise in on their own.
+	const firstBatch = useRef<Set<string> | null>(null);
+	if (lobbies && !firstBatch.current) firstBatch.current = new Set(lobbies.map((lobby) => lobby.code));
 
 	return (
 		<div className="flex min-h-screen flex-col bg-page font-sans text-ink">
 			<HomeTopBar />
-			<main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-9 px-[clamp(20px,6vw,96px)] pt-14 pb-16">
-				<header className="flex flex-wrap items-end justify-between gap-6">
-					<div className="flex flex-col gap-2.5">
-						<h1 className="m-0 text-[48px] leading-none font-extrabold tracking-[-0.04em]">Lobbies</h1>
-						<p className="m-0 text-[15px] text-muted">Join an open lobby, start your own, or enter a friend&apos;s code.</p>
-					</div>
-					{createButton}
+			<main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-11 px-[clamp(20px,6vw,96px)] pt-[clamp(28px,7vh,76px)] pb-16">
+				<header className="flex flex-wrap items-end justify-between gap-10">
+					<h1 className="relative m-0 inline-block text-[clamp(48px,6vw,76px)] leading-[0.95] font-black tracking-[-0.055em]">
+						<span className="lb-cm-word inline-block">Custom Match</span>
+						<span aria-hidden="true" className="lb-cm-tip" />
+					</h1>
+					<CodeBoxes />
 				</header>
 
-				<JoinByCode />
-
-				<section aria-labelledby="open-lobbies-title" className="flex flex-col gap-3.5">
-					<div className="flex items-baseline justify-between">
-						<h2 id="open-lobbies-title" className="m-0 text-[13px] font-semibold tracking-[0.1em] text-muted">OPEN LOBBIES</h2>
-						{!failed && lobbies && lobbies.length > 0 && <span className="text-[13px] text-muted">{`${openCount} open`}</span>}
-					</div>
+				<ul aria-label="Lobbies" className="m-0 grid list-none auto-rows-[212px] gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
+					<CreateTile />
 					{failed ? (
-						<div role="status" className={`${PANEL} flex flex-col items-center gap-4 px-8 py-12 text-center`}>
-							<p className="m-0 text-[20px] font-bold">Couldn&apos;t load lobbies</p>
-							<p className="m-0 text-[15px] text-muted">You can still create a lobby or join one by its code.</p>
-						</div>
+						<li role="status" className="flex flex-col justify-center gap-3 px-7 sm:col-span-1 lg:col-span-2">
+							<span className="text-[28px] font-black tracking-[-0.04em]">Couldn&apos;t load lobbies</span>
+							<span className="text-base text-muted">You can still create a lobby or join one by its code.</span>
+						</li>
 					) : lobbies && lobbies.length === 0 ? (
-						<div className={`${PANEL} flex flex-col items-center gap-4 px-8 py-14 text-center`}>
-							<p className="m-0 text-[22px] font-bold">No open lobbies right now</p>
-							<p className="m-0 text-[15px] text-muted">Start one and it shows up here for everyone else.</p>
-							{createButton}
-						</div>
-					) : lobbies ? (
-						<ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-							{lobbies.map((lobby) => (
-								<LobbyRow key={lobby.code} lobby={lobby} onJoin={() => router.push(`/lobby/${lobby.code}`)} />
-							))}
-						</ul>
-					) : null}
-				</section>
+						<li className="lb-cm-rise flex flex-col justify-center gap-3 px-7 sm:col-span-1 lg:col-span-2" style={{ animationDelay: '0.5s' }}>
+							<span className="text-[30px] font-black tracking-[-0.04em]">Nobody is hosting right now.</span>
+							<span className="text-base text-muted">Your lobby will be the first tile here.</span>
+						</li>
+					) : (
+						lobbies?.map((lobby, index) => (
+							<LobbyTile
+								key={lobby.code}
+								lobby={lobby}
+								delay={firstBatch.current?.has(lobby.code) ? `${0.45 + index * 0.09}s` : '0s'}
+								onJoin={() => router.push(`/lobby/${lobby.code}`)}
+							/>
+						))
+					)}
+				</ul>
 			</main>
-			{creating && <CreateDialog onClose={() => setCreating(false)} />}
 		</div>
 	);
 }
 
-export default function LobbiesPage() {
+export default function CustomMatchPage() {
 	return (
 		<RequireAuth>
-			<LobbiesContent />
+			<CustomMatchContent />
 		</RequireAuth>
 	);
 }

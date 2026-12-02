@@ -83,6 +83,8 @@ export interface ListedLobby {
 	teamSize: number;
 	playerCount: number;
 	seats: number;
+	teamA: number;
+	teamB: number;
 }
 
 export interface ListLobbiesDeps {

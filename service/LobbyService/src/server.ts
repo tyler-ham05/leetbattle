@@ -208,6 +208,9 @@ export function createLobbyService(options: ServerOptions = {}) {
 				teamSize: state.teamSize,
 				playerCount: state.playerCount,
 				seats: state.teamSize * 2,
+				// Custom Match tiles: each team's seats (no team yet counts in neither).
+				teamA: state.players.filter((player) => player.team === 'a').length,
+				teamB: state.players.filter((player) => player.team === 'b').length,
 			},
 			order: room.hostedOrder,
 		}))
