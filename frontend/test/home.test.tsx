@@ -144,10 +144,11 @@ describe('home screen user profile', () => {
 
 describe('home title screen', () => {
 	const OPTIONS = [
+		// Home menu: three ways to play. Settings is in the account menu (tested above).
+		{ title: 'Play', href: '/ladder' },
+		{ title: 'Custom Match', href: '/lobby' },
 		{ title: 'Practice', href: '/editor' },
-		{ title: 'Lobby', href: '/lobby' },
-		{ title: 'Ladder', href: '/ladder' },
-		{ title: 'Settings', href: '/settings' },
+		{ title: 'Profile', href: '/profile' },
 	];
 	const list = () => screen.getByRole('list', { name: 'Menu' });
 	// The option marked as selected (the one Enter opens), read by its visible text.
@@ -168,7 +169,7 @@ describe('home title screen', () => {
 		expect(screen.queryByText(new RegExp(fakeUser.name as string))).toBeNull();
 	});
 
-	it('shows Practice, Lobby, Ladder and Settings, in that order, each with a one-line description', () => {
+	it('shows Play, Custom Match, Practice and Profile, in that order, each with a one-line description', () => {
 		render(<HomeActions />);
 		// Each row reads "<title><description>": keep the title only if a description follows it.
 		const rows = within(list()).getAllByRole('link').map((link) => {
@@ -176,58 +177,54 @@ describe('home title screen', () => {
 			const description = (link.textContent ?? '').slice(option?.title.length ?? 0).trim();
 			return description ? option?.title : 'no description';
 		});
-		expect(rows).toEqual(['Practice', 'Lobby', 'Ladder', 'Settings']);
+		expect(rows).toEqual(['Play', 'Custom Match', 'Practice', 'Profile']);
 	});
 
+	// Found by names that start with the title: "Play" is also part of "Custom Match".
 	it.each(OPTIONS)('links $title to $href', ({ title, href }) => {
 		render(<HomeActions />);
-		expect(within(list()).getByRole('link', { name: new RegExp(title) }).getAttribute('href')).toBe(href);
+		expect(within(list()).getByRole('link', { name: new RegExp(`^${title}`) }).getAttribute('href')).toBe(href);
 	});
 
-	it('selects Practice when the page opens', () => {
+	it('selects Play when the page opens', () => {
 		render(<HomeActions />);
-		expect(selected()).toMatch(/^Practice/);
+		expect(selected()).toMatch(/^Play/);
 	});
 
 	it('selects an option when it is hovered', async () => {
 		render(<HomeActions />);
-		await userEvent.hover(within(list()).getByRole('link', { name: /Settings/ }));
-		expect(selected()).toMatch(/^Settings/);
+		await userEvent.hover(within(list()).getByRole('link', { name: /^Practice/ }));
+		expect(selected()).toMatch(/^Practice/);
 	});
 
 	it('selects an option when it gets keyboard focus', () => {
 		render(<HomeActions />);
 		// act() lets React handle the focus event before we check the result.
-		act(() => within(list()).getByRole('link', { name: /Lobby/ }).focus());
-		expect(selected()).toMatch(/^Lobby/);
+		act(() => within(list()).getByRole('link', { name: /^Custom Match/ }).focus());
+		expect(selected()).toMatch(/^Custom Match/);
 	});
 
 	it('moves keyboard focus to the next option on arrow down', async () => {
 		render(<HomeActions />);
 		await userEvent.keyboard('{ArrowDown}');
-		expect(document.activeElement?.textContent).toMatch(/^Lobby/);
+		expect(document.activeElement?.textContent).toMatch(/^Custom Match/);
 	});
 
-	it('wraps around to Log out on arrow up from the first option', async () => {
+	// Home menu: Log out moved to the account menu, so the last row is Profile.
+	it('wraps around to Profile on arrow up from the first option', async () => {
 		render(<HomeActions />);
 		await userEvent.keyboard('{ArrowUp}');
-		expect(selected()).toBe('Log out');
+		expect(selected()).toMatch(/^Profile/);
 	});
 
 	it('opens the selected option on Enter when nothing is focused', async () => {
 		render(<HomeActions />);
-		await userEvent.hover(within(list()).getByRole('link', { name: /Lobby/ }));
-		await userEvent.unhover(within(list()).getByRole('link', { name: /Lobby/ }));
+		await userEvent.hover(within(list()).getByRole('link', { name: /^Custom Match/ }));
+		await userEvent.unhover(within(list()).getByRole('link', { name: /^Custom Match/ }));
 		// Nothing has keyboard focus, so Enter should open whatever is selected.
 		(document.activeElement as HTMLElement | null)?.blur();
 		await userEvent.keyboard('{Enter}');
 		expect(push).toHaveBeenCalledWith('/lobby');
-	});
-
-	it('signs the player out from Log out', async () => {
-		render(<HomeActions />);
-		await userEvent.click(within(list()).getByRole('button', { name: 'Log out' }));
-		expect(logout).toHaveBeenCalled();
 	});
 
 	it('shows keyboard hints for selecting and opening', () => {
