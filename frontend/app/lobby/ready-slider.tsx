@@ -42,6 +42,21 @@ export default function ReadySlider({ ready, disabled, onChange }: { ready: bool
 		return false;
 	}
 
+	// UI fixes: Space readies (or unreadies) the player from anywhere on the
+	// lobby page, not only with the slider focused. Not while typing in a text
+	// field, and not twice when the slider's own key handler already took it.
+	useEffect(() => {
+		function onKey(event: globalThis.KeyboardEvent) {
+			if (event.key !== ' ' || event.defaultPrevented || live.current.disabled) return;
+			const target = event.target as HTMLElement | null;
+			if (target?.closest('input, textarea, select, button, [contenteditable="true"]')) return;
+			event.preventDefault();
+			commit(live.current.ready ? 0 : 1);
+		}
+		window.addEventListener('keydown', onKey);
+		return () => window.removeEventListener('keydown', onKey);
+	}, []);
+
 	function settle() {
 		const { x: at, ready: isReady } = live.current;
 		setDragging(false);
@@ -141,7 +156,7 @@ export default function ReadySlider({ ready, disabled, onChange }: { ready: bool
 				</span>
 			</div>
 			{/* How to use it, in short (the two-finger swipe isn't something players would guess). */}
-			{!disabled && <p className="m-0 text-[13px] text-muted">{ready ? 'Slide back to unready' : 'Drag, or swipe with two fingers'}</p>}
+			{!disabled && <p className="m-0 text-[13px] text-muted">{ready ? 'Slide back, or press Space, to unready' : 'Drag, swipe with two fingers, or press Space'}</p>}
 		</div>
 	);
 }
