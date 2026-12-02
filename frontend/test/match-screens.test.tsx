@@ -317,6 +317,12 @@ describe('Ban vote: fewer words', () => {
 		expect(screen.getByText(/the four left/)).toBeTruthy();
 	});
 
+	// Match screens: the game page shows the heading itself; on its own the screen still has it.
+	it('keeps its own "Ban a question" heading when no page heading is around it', () => {
+		renderBan();
+		expect(screen.getAllByRole('heading', { name: 'Ban a question' })).toHaveLength(1);
+	});
+
 	it('labels a question "Q1"', () => {
 		renderBan();
 		expect(screen.getAllByTestId('question-label')[0].textContent).toBe('Q1');

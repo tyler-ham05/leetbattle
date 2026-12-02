@@ -66,3 +66,17 @@
 ## Existing tests this task changes
 - lobbies-page.test.tsx: retired, replaced by these tests (the plain Lobbies page it tested is replaced; its checks of the list, Create and the code field are carried over above)
 - join.test.tsx (US-9-T-2): its "example code" test is retired (the four empty boxes replace the field's example); the code is now typed into the four boxes; the field keeps its "Lobby code" name and the same checks and messages, but the button reads "Join <code>" and only appears with four characters, so its "Join Lobby" button finder changes
+
+## The opening plays only when the player clicks into Custom Match
+(The heading's pen wipe, the code boxes and the tiles rising in play when the player opens Custom Match from the home menu. A reload, coming back from a lobby, or typing the address shows the page settled. A lobby that turns up later still rises in, and the Create card still flips when clicked.)
+- Opened from the home menu's Custom Match (click), the heading should draw in with the pen wipe
+- Opened from the home menu with Enter on Custom Match, the heading should draw in with the pen wipe
+- Opened any other way, the heading should show settled (no pen wipe, no pen bar)
+- Opened any other way, the code boxes should not rise in
+- Opened any other way, the first lobbies' tiles should not rise in
+- Opened any other way, a lobby that turns up on a later refresh should still rise in
+- The opening should play once: opening the page again without the home menu should show it settled
+- The home menu's other rows should not set off the opening
+
+## Existing tests this task changes
+- custom-match-page.test.tsx's "draws in with the pen wipe": the page is now opened as if from the home menu for it

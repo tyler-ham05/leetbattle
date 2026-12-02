@@ -252,3 +252,10 @@ describe('GET /game/:id', () => {
 		expect(res.status).toBe(404);
 	});
 });
+
+// Match screens: a shorter vote (pseudocode: test/ban-vote-pseudo.md).
+describe('ban window', () => {
+	it('lasts 15 seconds', () => {
+		expect(MATCH_FORMAT.banWindowMs).toBe(15_000);
+	});
+});

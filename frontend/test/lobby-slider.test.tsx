@@ -367,18 +367,85 @@ describe('hint under the slider', () => {
 	it('says how to ready up before the player is ready', () => {
 		configureLobby();
 		render(<LobbyPage />);
-		expect(screen.queryByText('Drag, or swipe with two fingers')).not.toBeNull();
+		// UI fixes: the hint now mentions Space too.
+		expect(screen.queryByText('Drag, swipe with two fingers, or press Space')).not.toBeNull();
 	});
 
 	it('says how to unready once the player is ready', () => {
 		configureLobby([player('u1', 'Ada', 'a', true), grace, katherine, alan, edsger, margaret]);
 		render(<LobbyPage />);
-		expect(screen.queryByText('Slide back to unready')).not.toBeNull();
+		expect(screen.queryByText('Slide back, or press Space, to unready')).not.toBeNull();
 	});
 
 	it('shows no hint while waiting for players', () => {
 		configureLobby([ada, alan]);
 		render(<LobbyPage />);
-		expect(screen.queryByText('Drag, or swipe with two fingers')).toBeNull();
+		expect(screen.queryByText('Drag, swipe with two fingers, or press Space')).toBeNull();
+	});
+});
+
+// UI fixes: Space readies the player from anywhere on the lobby page, not only
+// with the slider focused (pseudocode: test/lobby-slider-test-pseudo.md,
+// "The hint mentions every way to ready").
+describe('Space anywhere on the lobby page', () => {
+	it('readies the player', () => {
+		configureLobby();
+		render(<LobbyPage />);
+		fireEvent.keyDown(document.body, { key: ' ' });
+		expect(readyEvents()).toEqual([['lobby:set-ready', true]]);
+	});
+
+	it('unreadies a player who is ready', () => {
+		configureLobby([player('u1', 'Ada', 'a', true), grace, katherine, alan, edsger, margaret]);
+		render(<LobbyPage />);
+		fireEvent.keyDown(document.body, { key: ' ' });
+		expect(readyEvents()).toEqual([['lobby:set-ready', false]]);
+	});
+
+	it('does nothing when Space is typed into a text field', () => {
+		configureLobby();
+		render(<LobbyPage />);
+		const field = document.createElement('input');
+		document.body.appendChild(field);
+		fireEvent.keyDown(field, { key: ' ' });
+		field.remove();
+		expect(readyEvents()).toHaveLength(0);
+	});
+
+	it('does nothing while the slider is disabled', () => {
+		configureLobby([ada, alan]);
+		render(<LobbyPage />);
+		fireEvent.keyDown(document.body, { key: ' ' });
+		expect(readyEvents()).toHaveLength(0);
+	});
+
+	it('still readies right after a button was clicked with the mouse', () => {
+		configureLobby();
+		render(<LobbyPage />);
+		// A clicked button keeps focus, but isn't keyboard focus (:focus-visible).
+		const button = document.createElement('button');
+		document.body.appendChild(button);
+		button.matches = (selector: string) => selector !== ':focus-visible' && HTMLElement.prototype.matches.call(button, selector);
+		fireEvent.keyDown(button, { key: ' ' });
+		button.remove();
+		expect(readyEvents()).toEqual([['lobby:set-ready', true]]);
+	});
+
+	it('leaves Space to a button reached with Tab', () => {
+		configureLobby();
+		render(<LobbyPage />);
+		const button = document.createElement('button');
+		document.body.appendChild(button);
+		button.matches = (selector: string) => selector === ':focus-visible' || HTMLElement.prototype.matches.call(button, selector);
+		fireEvent.keyDown(button, { key: ' ' });
+		button.remove();
+		expect(readyEvents()).toHaveLength(0);
+	});
+
+	it('toggles once, not twice, with the slider itself focused', () => {
+		configureLobby();
+		render(<LobbyPage />);
+		fireEvent.keyDown(slider(), { key: ' ' });
+		expect(readyEvents()).toHaveLength(1);
 	});
 });
