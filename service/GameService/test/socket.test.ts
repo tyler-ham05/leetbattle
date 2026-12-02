@@ -1111,17 +1111,19 @@ describe('the pick phase always runs the full window (US-8-T-4)', () => {
 		expect(state.phase).toBe('playing');
 	});
 
-	it('auto-assigns whoever hasn\'t picked when the pick window runs out', async () => {
+	it('tops up the player who already picked before handing the rest to whoever hasn\'t picked at all', async () => {
 		const { game, sockets, remaining } = await pickingGame(2, 2);
-		// Only the first player on each team picks remaining[0]; their
-		// teammates (sockets[1] and sockets[3]) are left to be auto-assigned
-		// the only problem their own team hasn't picked, remaining[1].
+		// Only the first player on each team picks remaining[0]. Once the
+		// window runs out, sockets[0] is topped up to its own limit (3)
+		// first (US-8-T-4), so sockets[1] -- who never picked -- only gets
+		// whatever is left of team a's pool after that: remaining[3..5].
 		await pick(sockets[0], remaining[0].questionId);
 		await pick(sockets[2], remaining[0].questionId);
 		const state = await nextState(sockets[0], (next) => next.phase === 'playing');
-		const other = state.problemPool.find((problem) => problem.questionId === remaining[1].questionId);
-		expect([other?.pickedBy.a?.userId, other?.pickedBy.b?.userId])
-			.toEqual([game.players[1].userId, game.players[3].userId]);
+		const assignedToSocket1 = state.problemPool
+			.filter((problem) => problem.pickedBy.a?.userId === game.players[1].userId)
+			.map((problem) => problem.questionId);
+		expect(assignedToSocket1).toEqual([remaining[3].questionId, remaining[4].questionId, remaining[5].questionId]);
 	});
 });
 
@@ -1577,29 +1579,41 @@ describe('picking more than one problem (US-8-2)', () => {
 });
 
 describe('auto-assigning leftover problems sequentially (US-8-2)', () => {
+	it('tops a player who picked some, but not all, of their limit up to that limit', async () => {
+		const { game, sockets, remaining } = await overflowPickingGame(2, 2);
+		// sockets[0] claims only one of their own three-problem limit; once
+		// the pick window runs out they should be topped up to that limit
+		// too, not left at just the one they picked themselves.
+		await pick(sockets[0], remaining[0].questionId);
+		const state = await nextState(sockets[0], (next) => next.phase === 'playing');
+		const assignedToSocket0 = state.problemPool
+			.filter((problem) => problem.pickedBy.a?.userId === game.players[0].userId)
+			.map((problem) => problem.questionId);
+		expect(assignedToSocket0).toEqual([remaining[0].questionId, remaining[1].questionId, remaining[2].questionId]);
+	});
+
 	it('gives a player who picked nothing the pool\'s leftovers in order, up to their own limit', async () => {
 		const { game, sockets, remaining } = await overflowPickingGame(2, 2);
-		// sockets[0] claims one of team a's five problems; sockets[1] (team a's
-		// other player) never picks at all, so once the pick window runs out
-		// they should be auto-assigned the next problems left in pool order,
-		// up to their own limit of 3 (CEIL(5 / 2)) -- not everything left over.
+		// sockets[0] claims one of team a's problems and is topped up to its
+		// own limit of 3 first (see the test above); sockets[1] (team a's
+		// other player, who never picks at all) only gets what's left of the
+		// team's pool after that, in pool order, up to their own limit of 3.
 		await pick(sockets[0], remaining[0].questionId);
 		const state = await nextState(sockets[0], (next) => next.phase === 'playing');
 		const assignedToSocket1 = state.problemPool
 			.filter((problem) => problem.pickedBy.a?.userId === game.players[1].userId)
 			.map((problem) => problem.questionId);
-		expect(assignedToSocket1).toEqual([remaining[1].questionId, remaining[2].questionId, remaining[3].questionId]);
+		expect(assignedToSocket1).toEqual([remaining[3].questionId, remaining[4].questionId, remaining[5].questionId]);
 	});
 
-	it('leaves a problem unassigned once every active player on a team has reached their limit', async () => {
+	it('claims every problem in a team\'s pool once its players are topped up to their limits', async () => {
 		const { sockets, remaining } = await overflowPickingGame(2, 2);
 		await pick(sockets[0], remaining[0].questionId);
 		const state = await nextState(sockets[0], (next) => next.phase === 'playing');
-		// Team a's limit is 3 per player (6 total capacity) but the pool only
-		// overflowed to 5, so with sockets[0] holding just 1 and sockets[1]
-		// capped at 3, the fifth problem (remaining[4]) is never claimed by team a.
-		const unclaimedByTeamA = state.problemPool.find((problem) => problem.questionId === remaining[4].questionId);
-		expect(unclaimedByTeamA?.pickedBy.a).toBeNull();
+		// Team a's limit is 3 per player (6 total capacity), exactly the
+		// team's whole six-problem pool, so nothing is left unclaimed.
+		const unclaimedByTeamA = state.problemPool.filter((problem) => !problem.pickedBy.a);
+		expect(unclaimedByTeamA).toEqual([]);
 	});
 });
 
