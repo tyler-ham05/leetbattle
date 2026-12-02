@@ -59,6 +59,8 @@
 - Space typed into a text field (like chat) should not ready the player
 - Space while the slider is disabled (waiting for players) should do nothing
 - Space with the slider itself focused should toggle once, not twice
+- Space right after clicking a button with the mouse (it keeps focus) should still ready the player, and not press that button again
+- Space on a button reached with Tab (keyboard focus) should press the button, as keyboard players expect, and not ready
 
 ## Existing tests this task changes
 - The two hint tests read "Drag, or swipe with two fingers"; they now read the new hint

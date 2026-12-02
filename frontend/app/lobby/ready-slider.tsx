@@ -43,14 +43,27 @@ export default function ReadySlider({ ready, disabled, onChange }: { ready: bool
 	}
 
 	// UI fixes: Space readies (or unreadies) the player from anywhere on the
-	// lobby page, not only with the slider focused. Not while typing in a text
-	// field, and not twice when the slider's own key handler already took it.
+	// lobby page, whatever is focused: not while typing in a text field, not
+	// on a button reached with Tab (keyboard players press buttons with Space),
+	// and not twice when the slider's own key handler already took it. A
+	// button that was clicked with the mouse keeps focus but isn't keyboard
+	// focus, so Space readies instead of pressing it again.
 	useEffect(() => {
+		const keyboardFocused = (element: Element) => {
+			try {
+				return element.matches(':focus-visible');
+			} catch {
+				return false;
+			}
+		};
 		function onKey(event: globalThis.KeyboardEvent) {
 			if (event.key !== ' ' || event.defaultPrevented || live.current.disabled) return;
 			const target = event.target as HTMLElement | null;
-			if (target?.closest('input, textarea, select, button, [contenteditable="true"]')) return;
+			if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+			const button = target?.closest('button, a, [role="button"]');
+			if (button && keyboardFocused(button)) return;
 			event.preventDefault();
+			(button as HTMLElement | null)?.blur();
 			commit(live.current.ready ? 0 : 1);
 		}
 		window.addEventListener('keydown', onKey);

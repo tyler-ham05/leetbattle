@@ -419,6 +419,29 @@ describe('Space anywhere on the lobby page', () => {
 		expect(readyEvents()).toHaveLength(0);
 	});
 
+	it('still readies right after a button was clicked with the mouse', () => {
+		configureLobby();
+		render(<LobbyPage />);
+		// A clicked button keeps focus, but isn't keyboard focus (:focus-visible).
+		const button = document.createElement('button');
+		document.body.appendChild(button);
+		button.matches = (selector: string) => selector !== ':focus-visible' && HTMLElement.prototype.matches.call(button, selector);
+		fireEvent.keyDown(button, { key: ' ' });
+		button.remove();
+		expect(readyEvents()).toEqual([['lobby:set-ready', true]]);
+	});
+
+	it('leaves Space to a button reached with Tab', () => {
+		configureLobby();
+		render(<LobbyPage />);
+		const button = document.createElement('button');
+		document.body.appendChild(button);
+		button.matches = (selector: string) => selector === ':focus-visible' || HTMLElement.prototype.matches.call(button, selector);
+		fireEvent.keyDown(button, { key: ' ' });
+		button.remove();
+		expect(readyEvents()).toHaveLength(0);
+	});
+
 	it('toggles once, not twice, with the slider itself focused', () => {
 		configureLobby();
 		render(<LobbyPage />);
