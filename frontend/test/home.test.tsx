@@ -144,11 +144,12 @@ describe('home screen user profile', () => {
 
 describe('home title screen', () => {
 	const OPTIONS = [
-		// Home menu: three ways to play. Settings is in the account menu (tested above).
+		// Home menu: three ways to play, then Profile and Settings. Log out is in the account menu (tested above).
 		{ title: 'Play', href: '/ladder' },
 		{ title: 'Custom Match', href: '/lobby' },
 		{ title: 'Practice', href: '/editor' },
 		{ title: 'Profile', href: '/profile' },
+		{ title: 'Settings', href: '/settings' },
 	];
 	const list = () => screen.getByRole('list', { name: 'Menu' });
 	// The option marked as selected (the one Enter opens), read by its visible text.
@@ -169,7 +170,7 @@ describe('home title screen', () => {
 		expect(screen.queryByText(new RegExp(fakeUser.name as string))).toBeNull();
 	});
 
-	it('shows Play, Custom Match, Practice and Profile, in that order, each with a one-line description', () => {
+	it('shows Play, Custom Match, Practice, Profile and Settings, in that order, each with a one-line description', () => {
 		render(<HomeActions />);
 		// Each row reads "<title><description>": keep the title only if a description follows it.
 		const rows = within(list()).getAllByRole('link').map((link) => {
@@ -177,7 +178,7 @@ describe('home title screen', () => {
 			const description = (link.textContent ?? '').slice(option?.title.length ?? 0).trim();
 			return description ? option?.title : 'no description';
 		});
-		expect(rows).toEqual(['Play', 'Custom Match', 'Practice', 'Profile']);
+		expect(rows).toEqual(['Play', 'Custom Match', 'Practice', 'Profile', 'Settings']);
 	});
 
 	// Found by names that start with the title: "Play" is also part of "Custom Match".
@@ -211,10 +212,10 @@ describe('home title screen', () => {
 	});
 
 	// Home menu: Log out moved to the account menu, so the last row is Profile.
-	it('wraps around to Profile on arrow up from the first option', async () => {
+	it('wraps around to Settings on arrow up from the first option', async () => {
 		render(<HomeActions />);
 		await userEvent.keyboard('{ArrowUp}');
-		expect(selected()).toMatch(/^Profile/);
+		expect(selected()).toMatch(/^Settings/);
 	});
 
 	it('opens the selected option on Enter when nothing is focused', async () => {

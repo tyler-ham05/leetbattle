@@ -11,16 +11,17 @@ import { CUSTOM_MATCH, markCustomMatchIntro } from '../../lobby/intro';
 // out are in the account menu.
 export const MENU = [
 	{ title: 'Play', description: 'Queue for a 1v1, 2v2 or 3v3 match', href: '/ladder' },
-	{ title: 'Custom Match', description: 'Join an open lobby or start your own', href: '/lobby' },
+	{ title: 'Custom Match', description: 'Start a lobby or join one with a code', href: '/lobby' },
 	{ title: 'Practice', description: 'Three random problems in the editor', href: '/editor' },
 	// The player's own profile (also in the account menu).
 	{ title: 'Profile', description: 'Your rank, record and recent matches', href: '/profile' },
+	{ title: 'Settings', description: 'Your name, password and colours', href: '/settings' },
 ];
 
 // Signed-in home screen, styled like a game title screen: the player's name,
 // a big LeetBattle title and a stacked menu, over the falling code.
 // Hover, Tab or the arrow keys pick a row; Enter opens it.
-export default function HomeActions() {
+export default function HomeActions({ intro = false }: { intro?: boolean }) {
 	const router = useRouter();
 	const [selected, setSelected] = useState(0);
 	const selectedRef = useRef(0);
@@ -56,7 +57,7 @@ export default function HomeActions() {
 			<CodeRain />
 			<div aria-hidden="true" className="lb-title-fade pointer-events-none absolute inset-0" />
 			<div className="relative flex flex-1 flex-col justify-center px-[clamp(24px,8vw,110px)] py-16">
-				<h1 className="lb-rise-in m-0 text-[clamp(56px,8vw,96px)] font-black leading-[0.9] tracking-[-0.055em]" style={{ '--d': '0.1s' } as CSSProperties}>
+				<h1 className={`${intro ? 'lb-rise-in' : ''} m-0 text-[clamp(56px,8vw,96px)] font-black leading-[0.9] tracking-[-0.055em]`} style={{ '--d': '0.1s' } as CSSProperties}>
 					Leet<span className="text-primary">Battle</span>
 				</h1>
 				<ul aria-label="Menu" className="mt-14 mb-0 flex list-none flex-col gap-0.5 p-0">
@@ -72,7 +73,7 @@ export default function HomeActions() {
 								data-selected={i === selected}
 								onMouseEnter={() => select(i)}
 								onFocus={() => select(i)}
-								className="lb-title-row lb-rise-in"
+								className={`lb-title-row ${intro ? 'lb-rise-in' : ''}`}
 								style={{ '--d': `${0.25 + i * 0.07}s` } as CSSProperties}
 							>
 								<span>{option.title}</span>

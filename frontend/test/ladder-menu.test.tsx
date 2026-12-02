@@ -63,9 +63,9 @@ describe('US-7-T-2 Ladder on the home screen (criterion 1)', () => {
 	// Home menu names: the Ladder ("Play") now comes first.
 	it('US-7-T-2 lists Ladder first, as Play', () => {
 		render(<HomeActions />);
-		const titles = within(menu()).getAllByRole('link').map((link) => link.textContent?.match(/^(Custom Match|Play|Practice|Profile)/)?.[1]);
+		const titles = within(menu()).getAllByRole('link').map((link) => link.textContent?.match(/^(Custom Match|Play|Practice|Profile|Settings)/)?.[1]);
 
-		expect(titles).toEqual(['Play', 'Custom Match', 'Practice', 'Profile']);
+		expect(titles).toEqual(['Play', 'Custom Match', 'Practice', 'Profile', 'Settings']);
 	});
 
 	it('US-7-T-2 opens the Ladder page with the keyboard like the other options', async () => {

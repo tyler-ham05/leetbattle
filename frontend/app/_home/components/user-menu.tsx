@@ -3,9 +3,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../login/context';
+import { resetHomeIntro } from '../intro';
 
-// US-7-T-5: an account menu. Home, Practice and Lobby are on the home screen, and
-// the LeetBattle logo goes home from any page, so the menu doesn't repeat them.
+// US-7-T-5: an account menu. The ways to play are listed too, so any page can
+// reach any other; the page you are on is marked.
+const PLAY_PAGES = [
+	{ href: '/ladder', label: 'Play' },
+	{ href: '/lobby', label: 'Custom Match' },
+	{ href: '/editor', label: 'Practice' },
+];
 const PAGES = [
 	{ href: '/profile', label: 'Profile' },
 	{ href: '/settings', label: 'Settings' },
@@ -15,6 +21,8 @@ export default function UserMenu() {
 	const { user, logout } = useAuth();
 	const router = useRouter();
 	const [open, setOpen] = useState(false);
+	// The page the menu was opened on, so it can be marked in the list.
+	const [here, setHere] = useState('');
 	const ref = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
@@ -38,6 +46,7 @@ export default function UserMenu() {
 
 	const onLogout = async () => {
 		await logout();
+		resetHomeIntro();
 		router.push('/');
 	};
 
@@ -50,7 +59,10 @@ export default function UserMenu() {
 			{/* The player's name in the team color, with a small down arrow: it opens the menu. */}
 			<button
 				type="button"
-				onClick={() => setOpen((v) => !v)}
+				onClick={() => {
+					setHere(window.location.pathname);
+					setOpen((v) => !v);
+				}}
 				aria-label="Account menu"
 				aria-expanded={open}
 				className="flex h-9 max-w-48 items-center gap-1.5 rounded-lg px-2.5 text-[15px] font-semibold text-primary hover:bg-raised"
@@ -62,14 +74,34 @@ export default function UserMenu() {
 			</button>
 
 			{open && (
-				<div className="lb-enter absolute right-0 top-full z-10 mt-2 w-48 origin-top-right rounded-lg border border-line bg-surface py-1 shadow-lg">
+				<div className="lb-enter absolute right-0 top-full z-10 mt-2 w-56 origin-top-right rounded-lg border border-line bg-surface py-1 shadow-lg">
+					{/* The home screen already lists the ways to play, so only the other pages show them here. */}
+					{here !== '/' && (
+						<>
+							<nav aria-label="Play">
+								{PLAY_PAGES.map((page) => (
+									<Link
+										key={page.href}
+										href={page.href}
+										onClick={() => setOpen(false)}
+										aria-current={here.startsWith(page.href) ? 'page' : undefined}
+										className="block px-3 py-2 text-sm text-ink hover:bg-raised aria-[current=page]:bg-raised aria-[current=page]:font-bold"
+									>
+										{page.label}
+									</Link>
+								))}
+							</nav>
+							<div className="mx-auto my-1 w-[90%] border-t border-line" />
+						</>
+					)}
 					<nav aria-label="Account">
 						{PAGES.map((page) => (
 							<Link
 								key={page.href}
 								href={page.href}
 								onClick={() => setOpen(false)}
-								className="block px-3 py-2 text-sm text-ink hover:bg-raised"
+								aria-current={here.startsWith(page.href) ? 'page' : undefined}
+								className="block px-3 py-2 text-sm text-ink hover:bg-raised aria-[current=page]:bg-raised aria-[current=page]:font-bold"
 							>
 								{page.label}
 							</Link>

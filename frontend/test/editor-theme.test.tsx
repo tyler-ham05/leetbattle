@@ -99,11 +99,13 @@ describe('question tabs', () => {
 	});
 
 	// US-5-T-23: the primary color now marks a solved question, so the open
-	// question is shown raised instead (like the other selected tabs).
-	it('raises the tab of the open question', () => {
+	// question is shown raised instead. US-10: the raised background is one
+	// highlight that slides under the open tab (see editor-tabs.test.tsx), so
+	// the open tab itself is marked by its bold number.
+	it('marks the tab of the open question in bold', () => {
 		editorMocks.useEditor.mockReturnValue({ questions, currentQuestion: questions[1], setCurrentQuestion: vi.fn() });
 		render(<QuestionNavigation />);
 
-		expect(screen.getByRole('button', { name: '2' }).className).toContain('bg-raised');
+		expect(screen.getByRole('button', { name: '2' }).className).toContain('font-bold');
 	});
 });
