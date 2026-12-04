@@ -66,7 +66,7 @@ function TeamBar({ team, fill, draining, seconds }: { team: Side; fill: number; 
 
 function LobbyContent({ code }: { code: string }) {
 	const { user } = useAuth();
-	const { socket, connected, lobby, error, matchReadiness, gameStarted, connect, clearError } = useLobbySocket();
+	const { socket, connected, lobby, error, matchReadiness, gameStarted, closed, connect, leave, clearError } = useLobbySocket();
 	const router = useRouter();
 	const [nameInput, setNameInput] = useState('');
 	const [editingName, setEditingName] = useState(false);
@@ -75,6 +75,16 @@ function LobbyContent({ code }: { code: string }) {
 	useEffect(() => {
 		connect(code);
 	}, [connect, code]);
+
+	// The lobby was closed under the player: back to the main screen.
+	useEffect(() => {
+		if (closed) router.replace('/');
+	}, [closed, router]);
+
+	function leaveLobby() {
+		leave();
+		router.push('/');
+	}
 
 	const currentPlayer = lobby?.players.find((player) => player.userId === user?.id);
 	const teams = sidesFor(currentPlayer?.team);
@@ -260,7 +270,7 @@ function LobbyContent({ code }: { code: string }) {
 					) : (
 						<span className="text-xs font-semibold text-muted">{teamSize}v{teamSize}</span>
 					)}
-					<button onClick={() => send('lobby:leave')} disabled={!connected} className={`${BUTTON} ${QUIET} h-8 rounded-lg px-3 text-[13px]`}>Leave lobby</button>
+					<button onClick={leaveLobby} disabled={!connected} className={`${BUTTON} ${QUIET} h-8 rounded-lg px-3 text-[13px]`}>Leave lobby</button>
 				</>
 			)} />
 

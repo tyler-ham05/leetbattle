@@ -11,12 +11,15 @@ const lobbyMocks = vi.hoisted(() => ({
 	useLobbySocket: vi.fn(),
 	emit: vi.fn(),
 	connect: vi.fn(),
+	// US-10: leaving the lobby for good, and where the page goes after.
+	leave: vi.fn(),
+	replace: vi.fn(),
 	clearError: vi.fn(),
 	// Where the page navigates once the match starts.
 	push: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: lobbyMocks.push, replace: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: lobbyMocks.push, replace: lobbyMocks.replace }) }));
 vi.mock('../app/login/context', () => ({ useAuth: () => lobbyMocks.useAuth() }));
 vi.mock('../app/lobby/socket-context', () => ({
 	useLobbySocket: () => lobbyMocks.useLobbySocket(),
@@ -97,6 +100,8 @@ function configureLobby({ userId = 'u1', players = fullTeams, lobby = {}, contex
 		matchReadiness: null,
 		gameStarted: null,
 		connect: lobbyMocks.connect,
+		leave: lobbyMocks.leave,
+		closed: false,
 		clearError: lobbyMocks.clearError,
 		...context,
 	});
@@ -385,15 +390,40 @@ describe('lobby display name', () => {
 	});
 });
 
+// US-10 UI fixes (pseudocode: test/us-10-ui-fixes-test-pseudo.md). Leave lobby
+// really leaves: the socket context lets go of the lobby and the player goes
+// home, instead of sitting on a page that says "Connecting to lobby...".
 describe('leaving the lobby', () => {
-	it('sends a leave event when the user clicks Leave lobby', async () => {
+	it('tells the lobby socket context to leave when the user clicks Leave lobby', async () => {
 		const user = userEvent.setup();
 		render(<LobbyPage />);
 
 		await user.click(screen.getByRole('button', { name: 'Leave lobby' }));
 
-		// The page asks the server to release the user's seat (the leave event has no payload).
-		expect(lobbyMocks.emit).toHaveBeenCalledWith('lobby:leave', undefined);
+		expect(lobbyMocks.leave).toHaveBeenCalledTimes(1);
+	});
+
+	it('sends the player to the home page when the user clicks Leave lobby', async () => {
+		const user = userEvent.setup();
+		render(<LobbyPage />);
+
+		await user.click(screen.getByRole('button', { name: 'Leave lobby' }));
+
+		expect(lobbyMocks.push).toHaveBeenCalledWith('/');
+	});
+
+	// LobbyService closes a lobby once its last player is gone (or it times out).
+	it('sends the player to the home page when LobbyService closes the lobby under them', () => {
+		configureLobby({ context: { closed: true } });
+		render(<LobbyPage />);
+
+		expect(lobbyMocks.replace).toHaveBeenCalledWith('/');
+	});
+
+	it('keeps the player in the lobby while it is still open', () => {
+		render(<LobbyPage />);
+
+		expect(lobbyMocks.replace).not.toHaveBeenCalled();
 	});
 });
 

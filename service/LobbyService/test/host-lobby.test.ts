@@ -56,6 +56,15 @@ afterEach(async () => {
 	vi.unstubAllGlobals();
 });
 
+// POST /lobby as `userId`, asking to leave whichever lobby they are in first.
+async function hostReplacing(url: string, userId: string): Promise<Response> {
+	return fetch(`${url}/lobby`, {
+		method: 'POST',
+		headers: { Authorization: `Bearer ${await tokenFor(userId)}`, 'Content-Type': 'application/json' },
+		body: JSON.stringify({ replace: true }),
+	});
+}
+
 // Opens a socket to `path` as `userId` without waiting for the outcome.
 async function openSocket(path: string, userId: string): Promise<Socket> {
 	const client = lobbyClient(baseUrl, path, await tokenFor(userId), `Player ${userId}`);
@@ -372,6 +381,36 @@ describe('US-9-T-1 a player belongs to one lobby at a time (AC 9)', () => {
 		const response = await hostLobby(baseUrl, 'twice-host');
 		const body = await response.json().catch(() => ({})) as { error?: unknown };
 		expect(body.error).toBe('already-in-lobby');
+	});
+
+	// US-10 UI fixes (pseudocode: test/host-replace-pseudo.md): the refusal names
+	// the lobby the player is in, so the page can offer to take them back to it.
+	it('US-10 names the lobby the player is in when it refuses their POST /lobby', async () => {
+		const code = await hostLobbyCode(baseUrl, 'named-host');
+		const response = await hostLobby(baseUrl, 'named-host');
+		const body = await response.json().catch(() => ({})) as { code?: unknown };
+		expect(body.code).toBe(code);
+	});
+
+	// `replace: true` leaves the old lobby first, so the player can host a new one.
+	it('US-10 hosts a new lobby for a player already in one when the POST /lobby says replace', async () => {
+		await hostLobbyCode(baseUrl, 'replace-host');
+		const response = await hostReplacing(baseUrl, 'replace-host');
+		expect(response.status).toBe(201);
+	});
+
+	it('US-10 answers a replacing POST /lobby with a new code', async () => {
+		const oldCode = await hostLobbyCode(baseUrl, 'fresh-host');
+		const body = await (await hostReplacing(baseUrl, 'fresh-host')).json() as { code: string };
+		expect(body.code).not.toBe(oldCode);
+	});
+
+	it('US-10 drops a replacing player from their old lobby', async () => {
+		const oldCode = await hostLobbyCode(baseUrl, 'gone-host');
+		const stayer = await connectTo(oldCode, 'gone-stayer');
+		const left = nextLobbyState(stayer, (state) => !state.players.some((player) => player.userId === 'gone-host'));
+		await hostReplacing(baseUrl, 'gone-host');
+		await expect(left).resolves.toBeDefined();
 	});
 
 	// The refusal changes nothing: they are still in the lobby they were in.

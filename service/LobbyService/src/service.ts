@@ -32,9 +32,15 @@ export function createHostLobby(deps: HostLobbyDeps) {
 				res.status(400).json({ error: 'bad-visibility' });
 				return;
 			}
-			if (deps.roomOf(user.id)) {
-				res.status(409).json({ error: 'already-in-lobby' });
-				return;
+			// Already in a lobby: the answer names it so the player can rejoin it.
+			// `replace: true` leaves it first, so they can host a new one.
+			const current = deps.roomOf(user.id) as { code?: string; lobby?: { leave?: (_userId: string) => Promise<unknown> } } | undefined;
+			if (current) {
+				if (req.body?.replace !== true) {
+					res.status(409).json({ error: 'already-in-lobby', code: current.code });
+					return;
+				}
+				await current.lobby?.leave?.(user.id);
 			}
 			const room = deps.createRoom(visibility as LobbyVisibility);
 			if (!room) {

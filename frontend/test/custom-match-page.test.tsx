@@ -1,13 +1,14 @@
-// Custom Match page (/lobby): the approved Arena design, built for real.
-// Pseudocode: test/custom-match-page-test-pseudo.md. Design: the Arena
-// artboard on https://claude.ai/artifact/S4MDRAszGf9krEJd1n5dm7.
+// Custom Match page (/lobby): the code boxes at the centre, with Create a lobby
+// under them. Pseudocode: test/custom-match-page-test-pseudo.md and, for the
+// US-10 redesign (no public lobby list, Create writes its code into the
+// boxes), test/us-10-ui-fixes-test-pseudo.md.
 //
 // Nothing here reaches LobbyService: fetch is faked per URL, the router and
 // the auth context are fakes. Motion is checked in globals.css.
 import * as fs from 'fs';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fakeUser, jsonResponse, requestsOf, stubFetch } from './helpers';
 
@@ -23,37 +24,21 @@ import { LOBBY_SERVICE_URL } from '../app/lobby/host-lobby';
 
 const css = fs.readFileSync(path.resolve(__dirname, '../app/globals.css'), 'utf8');
 
-// Four public lobbies, as GET /lobbies lists them: three with a free seat, one full.
-// cyan has a player who hasn't picked a team (3 players, 2 on teams).
-const LOBBIES = [
-	{ code: 'AB34', host: 'vefvev2', teamSize: 2, playerCount: 3, seats: 4, teamA: 2, teamB: 0 },
-	{ code: 'CD56', host: 'quietloop', teamSize: 3, playerCount: 2, seats: 6, teamA: 1, teamB: 1 },
-	{ code: 'EF78', host: 'nullbyte', teamSize: 1, playerCount: 1, seats: 2, teamA: 1, teamB: 0 },
-	{ code: 'GH92', host: 'stackframe', teamSize: 2, playerCount: 4, seats: 4, teamA: 2, teamB: 2 },
-];
-
-// Fakes LobbyService: GET /lobbies answers `list`, POST /lobby answers `host`,
-// GET /lobby/join/<code> answers `join`.
-function fakeLobbyService({ list = LOBBIES, listStatus = 200, host = { status: 201, body: { code: 'NEW2' } as unknown }, join = 200 } = {}) {
+// Fakes LobbyService: POST /lobby answers `host` and GET /lobby/join/<code>
+// answers `join`. Anything else, such as the old GET /lobbies, is a 404.
+function fakeLobbyService({ host = { status: 201, body: { code: 'NEW2' } as unknown }, join = 200 } = {}) {
 	return stubFetch((url) => {
-		if (url === `${LOBBY_SERVICE_URL}/lobbies`) return jsonResponse({ lobbies: list }, listStatus);
 		if (url === `${LOBBY_SERVICE_URL}/lobby`) return jsonResponse(host.body, host.status);
 		if (url.startsWith(`${LOBBY_SERVICE_URL}/lobby/join/`)) return jsonResponse({}, join);
 		return jsonResponse({}, 404);
 	});
 }
 
-const listRequests = (mock: ReturnType<typeof stubFetch>) => requestsOf(mock).filter((request) => request.url === `${LOBBY_SERVICE_URL}/lobbies`);
 const hostRequest = (mock: ReturnType<typeof stubFetch>) => requestsOf(mock).find((request) => request.url === `${LOBBY_SERVICE_URL}/lobby`);
 const codeField = () => screen.getByLabelText('Lobby code') as HTMLInputElement;
 const boxes = () => screen.getAllByTestId('code-box');
-const tiles = () => screen.getAllByRole('listitem');
-// The tile for the lobby hosted by `host`, once the list has loaded.
-const tile = async (host: string) => (await screen.findByText(host)).closest('li') as HTMLElement;
-const flip = () => document.querySelector('.lb-cm-flip') as HTMLElement;
-const front = () => screen.getByRole('button', { name: 'Create lobby' });
-const back = () => document.querySelector('[data-face="back"]') as HTMLElement;
-const turn = async () => userEvent.click(front());
+const create = () => screen.getByRole('button', { name: 'Create a lobby' }) as HTMLButtonElement;
+const alreadyIn = { status: 409, body: { error: 'already-in-lobby', code: 'K7QM' } };
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -90,8 +75,7 @@ describe('heading', () => {
 	it('has no line of text under the heading', () => {
 		fakeLobbyService();
 		render(<CustomMatchPage />);
-		const header = screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement;
-		expect(header.querySelector('p')).toBeNull();
+		expect(screen.getByRole('heading', { level: 1 }).parentElement?.querySelector('p')).toBeNull();
 	});
 });
 
@@ -182,299 +166,160 @@ describe('join by code: four big boxes', () => {
 	});
 });
 
-describe('lobby tiles', () => {
-	it('puts Create lobby first', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		await tile('vefvev2');
-		expect(within(tiles()[0]).getByRole('button', { name: 'Create lobby' })).toBeTruthy();
-	});
-
-	it('gives each open lobby a tile with its host\'s name', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		expect((await tile('quietloop')).textContent).toContain('quietloop');
-	});
-
-	it('reads "<n>v<n> Classic"', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		expect((await tile('quietloop')).textContent).toContain('3v3 Classic');
-	});
-
-	it('reads "<players> / <seats> players"', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		expect((await tile('quietloop')).textContent).toContain('2 / 6 players');
-	});
-
-	it('fills a Team 1 bar per Team 1 player, in the primary colour', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		const cells = Array.from((await tile('vefvev2')).querySelectorAll('[data-team="a"] [data-cell]'));
-		expect(cells.map((cell) => cell.getAttribute('data-filled') === 'true' && cell.className.includes('bg-primary'))).toEqual([true, true]);
-	});
-
-	it('fills a Team 2 bar per Team 2 player, in the secondary colour', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		const cells = Array.from((await tile('quietloop')).querySelectorAll('[data-team="b"] [data-cell]'));
-		expect(cells.map((cell) => cell.getAttribute('data-filled') === 'true' && cell.className.includes('bg-secondary'))).toEqual([true, false, false]);
-	});
-
-	it('counts a player with no team in "players" but lights no bar for them', async () => {
-		// vefvev2: 3 players, 2 on Team 1, none on Team 2.
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		expect((await tile('vefvev2')).querySelectorAll('[data-cell][data-filled="true"]')).toHaveLength(2);
-	});
-
-	it('names each team\'s bars for screen readers', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		expect(within(await tile('quietloop')).getAllByRole('img').map((bars) => bars.getAttribute('aria-label'))).toEqual(['Team 1: 1 of 3', 'Team 2: 1 of 3']);
-	});
-
-	it('opens /lobby/<code> from a tile\'s Join', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		await userEvent.click(within(await tile('vefvev2')).getByRole('button', { name: 'Join vefvev2\'s lobby' }));
-		expect(push).toHaveBeenCalledWith('/lobby/AB34');
-	});
-
-	it('gives a full tile a disabled "Full" button', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		const button = within(await tile('stackframe')).getByRole('button') as HTMLButtonElement;
-		expect([button.textContent, button.disabled]).toEqual(['Full', true]);
-	});
-
-	it('fades a full tile', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		expect((await tile('stackframe')).className).toContain('lb-cm-full');
-	});
-
-	it('puts the team size behind each tile as giant text hidden from screen readers', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		const giant = (await tile('quietloop')).querySelector('.lb-cm-giant') as HTMLElement;
-		expect([giant.textContent, giant.getAttribute('aria-hidden')]).toEqual(['3v3', 'true']);
-	});
-
-	it('sizes the giant text from the tile\'s width and centres it', () => {
-		expect(css).toMatch(/\.lb-cm-giant \{[^}]*font-size: 56cqw;[^}]*justify-content: center;/);
-	});
-
-	it('nudges the giant digits like the Ladder (0.04em for 1v1)', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		const digits = (await tile('nullbyte')).querySelectorAll<HTMLElement>('.lb-cm-giant > span');
-		expect(digits[0].style.getPropertyValue('--lb-nudge')).toBe('0.04em');
-	});
-
-	it('refreshes the list every 5 seconds', async () => {
-		vi.useFakeTimers({ shouldAdvanceTime: true });
+// US-10: Create a lobby sits under the code boxes, and the new code is
+// written into those same boxes before the lobby opens.
+describe('no public lobby list', () => {
+	it('does not ask LobbyService for a list of lobbies', () => {
 		const mock = fakeLobbyService();
 		render(<CustomMatchPage />);
-		await tile('vefvev2');
-		await act(async () => {
-			await vi.advanceTimersByTimeAsync(5000);
-		});
-		expect(listRequests(mock)).toHaveLength(2);
+		expect(requestsOf(mock).filter((request) => request.url === `${LOBBY_SERVICE_URL}/lobbies`)).toHaveLength(0);
 	});
 
-	it('stops refreshing once the page closes', async () => {
-		vi.useFakeTimers({ shouldAdvanceTime: true });
-		const mock = fakeLobbyService();
-		const { unmount } = render(<CustomMatchPage />);
-		await tile('vefvev2');
-		unmount();
-		await act(async () => {
-			await vi.advanceTimersByTimeAsync(10000);
-		});
-		expect(listRequests(mock)).toHaveLength(1);
-	});
-
-	it('keeps a tile it already shows on refresh, so it never replays its entrance', async () => {
-		vi.useFakeTimers({ shouldAdvanceTime: true });
+	it('shows no list of lobbies', () => {
 		fakeLobbyService();
 		render(<CustomMatchPage />);
-		const before = await tile('vefvev2');
-		await act(async () => {
-			await vi.advanceTimersByTimeAsync(5000);
-		});
-		expect(await tile('vefvev2')).toBe(before);
+		expect(screen.queryByRole('list')).toBeNull();
+	});
+
+	it('asks nothing about who can join', () => {
+		fakeLobbyService();
+		render(<CustomMatchPage />);
+		expect(screen.queryByText('Who can join?')).toBeNull();
 	});
 });
 
-describe('no open lobbies / list failed', () => {
-	it('says "Nobody is hosting right now." beside Create lobby', async () => {
-		fakeLobbyService({ list: [] });
-		render(<CustomMatchPage />);
-		expect(await screen.findByText('Nobody is hosting right now.')).toBeTruthy();
-	});
-
-	it('says "Your lobby will be the first tile here."', async () => {
-		fakeLobbyService({ list: [] });
-		render(<CustomMatchPage />);
-		expect(await screen.findByText('Your lobby will be the first tile here.')).toBeTruthy();
-	});
-
-	it('says "Couldn\'t load lobbies" as a status when the list fails', async () => {
-		fakeLobbyService({ listStatus: 500 });
-		render(<CustomMatchPage />);
-		expect((await screen.findByText('Couldn\'t load lobbies')).closest('[role="status"]')).not.toBeNull();
-	});
-
-	it('still offers Create lobby and the code boxes when the list fails', async () => {
-		fakeLobbyService({ listStatus: 500 });
-		render(<CustomMatchPage />);
-		await screen.findByText('Couldn\'t load lobbies');
-		expect([screen.queryByRole('button', { name: 'Create lobby' }) !== null, screen.queryByLabelText('Lobby code') !== null]).toEqual([true, true]);
-	});
-});
-
-describe('create lobby: the card flip', () => {
-	it('flips the tile over', async () => {
+describe('create a lobby', () => {
+	it('offers one "Create a lobby" button', () => {
 		fakeLobbyService();
 		render(<CustomMatchPage />);
-		await turn();
-		expect(flip().getAttribute('data-turned')).toBe('true');
+		expect(screen.getAllByRole('button', { name: 'Create a lobby' })).toHaveLength(1);
 	});
 
-	it('turns the card 180 degrees', () => {
-		expect(css).toMatch(/\.lb-cm-flip\[data-turned="true"\] \.lb-cm-card \{ transform: rotateY\(180deg\); \}/);
-	});
-
-	it('asks "Who can join?" with "Anyone" and "Code only" on the back', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		await turn();
-		expect([within(back()).getByText('Who can join?') !== null, within(back()).getAllByRole('radio').map((option) => option.textContent)]).toEqual([true, ['Anyone', 'Code only']]);
-	});
-
-	it('picks "Anyone" to begin with', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		await turn();
-		expect(within(back()).getByRole('radio', { name: 'Anyone' }).getAttribute('aria-checked')).toBe('true');
-	});
-
-	it('puts the options in one box with one border and one sliding highlight', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		await turn();
-		const group = within(back()).getByRole('radiogroup');
-		expect([group.className.includes('border'), group.querySelectorAll('[data-seg-highlight]').length]).toEqual([true, 1]);
-	});
-
-	it('explains "Anyone"', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		await turn();
-		expect(within(back()).getByText('Shows here as a tile for everyone.')).toBeTruthy();
-	});
-
-	it('explains "Code only"', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		await turn();
-		await userEvent.click(within(back()).getByRole('radio', { name: 'Code only' }));
-		expect(within(back()).getByText('Only people with the code.')).toBeTruthy();
-	});
-
-	it('flips back on Back without creating a lobby', async () => {
+	it('hosts the lobby with a POST that sets no visibility', async () => {
 		const mock = fakeLobbyService();
 		render(<CustomMatchPage />);
-		await turn();
-		await userEvent.click(within(back()).getByRole('button', { name: 'Back' }));
-		expect([flip().getAttribute('data-turned'), hostRequest(mock)]).toEqual(['false', undefined]);
+		await userEvent.click(create());
+		expect(hostRequest(mock)?.body).toEqual({});
 	});
 
-	it('hides the front from screen readers and the keyboard while flipped', async () => {
+	it('reads "Creating…" and is disabled while the lobby is being made', async () => {
+		// The host request never answers, so the page stays waiting.
+		stubFetch(() => new Promise<Response>(() => undefined));
+		render(<CustomMatchPage />);
+		await userEvent.click(create());
+		const waiting = screen.getByRole('button', { name: 'Creating…' }) as HTMLButtonElement;
+		expect(waiting.disabled).toBe(true);
+	});
+
+	it('writes the new code into the four boxes', async () => {
 		fakeLobbyService();
 		render(<CustomMatchPage />);
-		await turn();
-		const frontFace = flip().querySelector('[data-face="front"]') as HTMLElement;
-		expect([frontFace.hasAttribute('inert'), back().hasAttribute('inert')]).toEqual([true, false]);
+		await userEvent.click(create());
+		await waitFor(() => expect(boxes().map((box) => box.textContent)).toEqual(['N', 'E', 'W', '2']));
 	});
 
-	it('hides the back from screen readers and the keyboard while not flipped', () => {
+	it('labels the boxes "Your code" once the lobby is made', async () => {
 		fakeLobbyService();
 		render(<CustomMatchPage />);
-		expect(back().hasAttribute('inert')).toBe(true);
+		await userEvent.click(create());
+		expect(await screen.findByText('Your code')).toBeTruthy();
 	});
 
-	it('hosts a public lobby with "Anyone"', async () => {
-		const mock = fakeLobbyService();
-		render(<CustomMatchPage />);
-		await turn();
-		await userEvent.click(within(back()).getByRole('button', { name: 'Create' }));
-		expect(hostRequest(mock)?.body).toEqual({ visibility: 'public' });
-	});
-
-	it('hosts a code-only lobby with "Code only"', async () => {
-		const mock = fakeLobbyService();
-		render(<CustomMatchPage />);
-		await turn();
-		await userEvent.click(within(back()).getByRole('radio', { name: 'Code only' }));
-		await userEvent.click(within(back()).getByRole('button', { name: 'Create' }));
-		expect(hostRequest(mock)?.body).toEqual({ visibility: 'code' });
-	});
-
-	it('writes the new code onto the back with the pen wipe', async () => {
+	it('says "Opening your lobby…" once the lobby is made', async () => {
 		fakeLobbyService();
 		render(<CustomMatchPage />);
-		await turn();
-		await userEvent.click(within(back()).getByRole('button', { name: 'Create' }));
-		expect((await within(back()).findByText('NEW2')).className).toContain('lb-cm-word');
+		await userEvent.click(create());
+		expect(await screen.findByText('Opening your lobby…')).toBeTruthy();
 	});
 
 	it('then opens /lobby/<code>', async () => {
 		fakeLobbyService();
 		render(<CustomMatchPage />);
-		await turn();
-		await userEvent.click(within(back()).getByRole('button', { name: 'Create' }));
+		await userEvent.click(create());
 		await waitFor(() => expect(push).toHaveBeenCalledWith('/lobby/NEW2'), { timeout: 2000 });
 	});
 
-	it('says so on the back when the player is already in a lobby', async () => {
-		fakeLobbyService({ host: { status: 409, body: { error: 'already-in-lobby' } } });
+	it('hides the Create a lobby button once a full code is typed, so only Join is offered', async () => {
+		fakeLobbyService();
 		render(<CustomMatchPage />);
-		await turn();
-		await userEvent.click(within(back()).getByRole('button', { name: 'Create' }));
-		expect((await within(back()).findByRole('alert')).textContent).toBe('You are already in a lobby. Leave it before hosting another.');
+		await userEvent.type(codeField(), 'K7QM');
+		expect(screen.queryByRole('button', { name: 'Create a lobby' })).toBeNull();
 	});
 
-	it('says to try again on any other failure', async () => {
+	it('says to try again when the lobby cannot be made', async () => {
 		fakeLobbyService({ host: { status: 503, body: { error: 'no-free-code' } } });
 		render(<CustomMatchPage />);
-		await turn();
-		await userEvent.click(within(back()).getByRole('button', { name: 'Create' }));
-		expect((await within(back()).findByRole('alert')).textContent).toBe('Could not host a lobby. Try again.');
+		await userEvent.click(create());
+		expect((await screen.findByRole('alert')).textContent).toBe('Could not host a lobby. Try again.');
+	});
+
+	it('brings the Create a lobby button back, enabled, when the lobby cannot be made', async () => {
+		fakeLobbyService({ host: { status: 503, body: { error: 'no-free-code' } } });
+		render(<CustomMatchPage />);
+		await userEvent.click(create());
+		await screen.findByRole('alert');
+		expect(create().disabled).toBe(false);
+	});
+});
+
+// LobbyService refuses a second lobby and names the one the player is in; the
+// page offers to take them back, or to leave it and make a fresh one.
+describe('already in a lobby', () => {
+	it('names the lobby the player is in', async () => {
+		fakeLobbyService({ host: alreadyIn });
+		render(<CustomMatchPage />);
+		await userEvent.click(create());
+		expect(await screen.findByText('You are already in lobby K7QM')).toBeTruthy();
+	});
+
+	it('takes the player back to it with "Rejoin <code>"', async () => {
+		fakeLobbyService({ host: alreadyIn });
+		render(<CustomMatchPage />);
+		await userEvent.click(create());
+		await userEvent.click(await screen.findByRole('button', { name: 'Rejoin K7QM' }));
+		expect(push).toHaveBeenCalledWith('/lobby/K7QM');
+	});
+
+	it('asks LobbyService to replace the old lobby with "Leave and create new"', async () => {
+		const mock = fakeLobbyService({ host: alreadyIn });
+		render(<CustomMatchPage />);
+		await userEvent.click(create());
+		await userEvent.click(await screen.findByRole('button', { name: 'Leave and create new' }));
+		expect(requestsOf(mock).filter((request) => request.url === `${LOBBY_SERVICE_URL}/lobby`)[1].body).toEqual({ replace: true });
+	});
+
+	// The second request is the replacing one; the fake answers 409 to both, so
+	// it is switched to a success first.
+	it('opens the new lobby once "Leave and create new" answers with a code', async () => {
+		let attempts = 0;
+		stubFetch(() => {
+			attempts += 1;
+			return attempts === 1 ? jsonResponse(alreadyIn.body, 409) : jsonResponse({ code: 'FRSH' }, 201);
+		});
+		render(<CustomMatchPage />);
+		await userEvent.click(create());
+		await userEvent.click(await screen.findByRole('button', { name: 'Leave and create new' }));
+		await waitFor(() => expect(push).toHaveBeenCalledWith('/lobby/FRSH'), { timeout: 2000 });
 	});
 });
 
 describe('motion and look', () => {
-	it('turns off the flip, the pen wipe, the rising tiles and the sheen with reduced motion', () => {
+	it('turns off the pen wipe and the rising boxes with reduced motion', () => {
 		const reduced = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
-		expect(['.lb-cm-card', '.lb-cm-word', '.lb-cm-rise', '.lb-cm-tile::before'].map((selector) => reduced.includes(selector))).toEqual([true, true, true, true]);
+		expect(['.lb-cm-word', '.lb-cm-box'].map((selector) => reduced.includes(selector))).toEqual([true, true]);
 	});
 
 	it('keeps corners crisp and borders solid', async () => {
 		fakeLobbyService();
 		render(<CustomMatchPage />);
-		await tile('vefvev2');
 		expect(screen.getByRole('main').innerHTML).not.toMatch(/rounded-(xl|2xl|3xl|full)|border-dashed|border-dotted/);
 	});
 
-	it('uses mono only for the code boxes and the giant team size', async () => {
+	it('uses mono only for the code boxes', () => {
 		fakeLobbyService();
 		render(<CustomMatchPage />);
-		await tile('vefvev2');
-		const mono = Array.from(screen.getByRole('main').querySelectorAll('.font-mono, .lb-cm-giant'));
-		expect(mono.every((el) => el.hasAttribute('data-code-boxes') || el.classList.contains('lb-cm-giant'))).toBe(true);
+		const mono = Array.from(screen.getByRole('main').querySelectorAll('.font-mono'));
+		expect(mono.every((el) => el.hasAttribute('data-code-boxes'))).toBe(true);
 	});
 });
 
@@ -501,26 +346,6 @@ describe('the opening', () => {
 		fakeLobbyService();
 		render(<CustomMatchPage />);
 		expect(boxes().some((box) => box.className.includes('lb-cm-box'))).toBe(false);
-	});
-
-	it('does not raise the first tiles in when opened any other way', async () => {
-		fakeLobbyService();
-		render(<CustomMatchPage />);
-		expect((await tile('vefvev2')).className).not.toContain('lb-cm-rise');
-	});
-
-	it('still raises in a lobby that turns up on a later refresh', async () => {
-		vi.useFakeTimers({ shouldAdvanceTime: true });
-		const mock = fakeLobbyService();
-		render(<CustomMatchPage />);
-		await tile('vefvev2');
-		mock.mockImplementation(async (url: string | URL | Request) => (String(url) === `${LOBBY_SERVICE_URL}/lobbies`
-			? jsonResponse({ lobbies: [...LOBBIES, { code: 'JK23', host: 'latecomer', teamSize: 1, playerCount: 1, seats: 2, teamA: 1, teamB: 0 }] })
-			: jsonResponse({}, 404)));
-		await act(async () => {
-			await vi.advanceTimersByTimeAsync(5000);
-		});
-		expect((await tile('latecomer')).className).toContain('lb-cm-rise');
 	});
 
 	it('plays once: opening the page again shows it settled', () => {

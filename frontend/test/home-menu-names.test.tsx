@@ -1,5 +1,6 @@
-// Home menu: three ways to play (Play, Custom Match, Practice). Settings and
-// Log out live in the account menu. Pseudocode: test/home-menu-names-test-pseudo.md.
+// Home menu: three ways to play (Play, Custom Match, Practice), then Profile and
+// Settings. Log out lives in the account menu. Pseudocode:
+// test/home-menu-names-test-pseudo.md and test/us-10-ui-fixes-test-pseudo.md.
 // Pure rendering: the router and the auth context are fakes.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -15,7 +16,7 @@ vi.mock('../app/login/context', () => ({
 import HomeActions from '../app/_home/components/home-actions';
 import HomeTopBar from '../app/_home/components/topbar';
 
-const ROWS = ['Play', 'Custom Match', 'Practice', 'Profile'];
+const ROWS = ['Play', 'Custom Match', 'Practice', 'Profile', 'Settings'];
 const menu = () => screen.getByRole('list', { name: 'Menu' });
 const rowText = () => within(menu()).getAllByRole('listitem').map((row) => row.textContent ?? '');
 // Each row's title: the longest row name its text starts with ("Custom Match" before "Play").
@@ -34,7 +35,7 @@ afterEach(() => {
 });
 
 describe('home menu: three ways to play', () => {
-	it('reads Play, Custom Match, Practice, Profile, in that order', () => {
+	it('reads Play, Custom Match, Practice, Profile, Settings, in that order', () => {
 		render(<HomeActions />);
 		expect(titles()).toEqual(ROWS);
 	});
@@ -64,9 +65,9 @@ describe('home menu: three ways to play', () => {
 		expect(link('Profile').textContent).toBe('ProfileYour rank, record and recent matches');
 	});
 
-	it('describes Custom Match as the Lobbies page', () => {
+	it('describes Custom Match as starting a lobby or joining one with a code', () => {
 		render(<HomeActions />);
-		expect(link('Custom Match').textContent).toBe('Custom MatchJoin an open lobby or start your own');
+		expect(link('Custom Match').textContent).toBe('Custom MatchStart a lobby or join one with a code');
 	});
 
 	it('keeps Play\'s description', () => {
@@ -84,9 +85,9 @@ describe('home menu: three ways to play', () => {
 		expect(rowText().some((text) => text.startsWith('Host Lobby'))).toBe(false);
 	});
 
-	it('has no Settings', () => {
+	it('opens /settings from Settings', () => {
 		render(<HomeActions />);
-		expect(rowText().some((text) => text.startsWith('Settings'))).toBe(false);
+		expect(link('Settings').getAttribute('href')).toBe('/settings');
 	});
 
 	it('has no Log out', () => {
@@ -129,16 +130,22 @@ describe('home menu: three ways to play', () => {
 		expect(selected()).toMatch(/^Profile/);
 	});
 
-	it('wraps round to Play on arrow down from Profile', async () => {
+	it('reaches Settings on four arrow downs from Play', async () => {
 		render(<HomeActions />);
 		await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}');
+		expect(selected()).toMatch(/^Settings/);
+	});
+
+	it('wraps round to Play on arrow down from Settings', async () => {
+		render(<HomeActions />);
+		await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}');
 		expect(selected()).toMatch(/^Play/);
 	});
 
-	it('wraps round to Profile on arrow up from Play', async () => {
+	it('wraps round to Settings on arrow up from Play', async () => {
 		render(<HomeActions />);
 		await userEvent.keyboard('{ArrowUp}');
-		expect(selected()).toMatch(/^Profile/);
+		expect(selected()).toMatch(/^Settings/);
 	});
 
 	it('opens the selected row, Play, on Enter with nothing focused', async () => {
