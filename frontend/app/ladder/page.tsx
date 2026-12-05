@@ -348,8 +348,11 @@ function Ladder() {
 
 	// Seats fill in the order the match is made: the player, their team, then the rivals.
 	const team = TEAM[shownSize];
-	// Before Play only the player and their party sit in their team.
-	const waiting = matched ? team * 2 : busy ? Math.min(Math.max(queue?.counts[shownSize] ?? 1, partySize), team * 2) : partySize;
+	// Only a real match fills the other seats. Everyone else in the queue may be
+	// too far in rating to ever be matched with, so while searching only the
+	// player and their party sit down and the rest say "Searching"; the IN QUEUE
+	// number is where the crowd shows.
+	const waiting = matched ? team * 2 : partySize;
 	const mineFilled = Math.min(Math.max(waiting, partySize), team);
 	// The party fills the player's team first, by name (US-7-T-3).
 	const myTeamNames = matched?.yourTeam ?? (teammates.length > 0 && you ? [you, ...teammates.map((member) => member.displayName)] : undefined);
