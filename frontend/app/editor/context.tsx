@@ -90,6 +90,11 @@ export interface EditorContextValue {
 	onSubmit: () => void;
 	runResult: RunResult | null;
 	submitResult: SubmitResult | null;
+	// Closes the Submit result so the question description shows again.
+	closeSubmitResult: () => void;
+	// Set each time a question is solved for the first time: its 1-based place in
+	// the problem list. `id` changes every time, so the same question can't be missed.
+	solveMoment: { id: number; position: number } | null;
 	// Why a submission in a match was refused (e.g. the team cooldown).
 	submitError: string | null;
 	loadingAction: LoadingAction;
@@ -151,6 +156,7 @@ export function EditorProvider({ children, questionIds, submit, shareCode, readO
 	const shareTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	const [loadingAction, setLoadingAction] = useState<LoadingAction>(null);
 	const [questionStatus, setQuestionStatus] = useState<Record<number, QuestionStatus>>({});
+	const [solveMoment, setSolveMoment] = useState<{ id: number; position: number } | null>(null);
 	const socketRef = useRef<Socket | null>(null);
 	const allTestCases = currentQuestion ? parseTestCases(currentQuestion.input_output) : [];
 	const testCases = allTestCases.slice(0, VISIBLE_CASES);
@@ -324,7 +330,8 @@ export function EditorProvider({ children, questionIds, submit, shareCode, readO
 		const questionId = currentQuestion.question_id;
 		api
 			.run(code, testCases, questionId)
-			.then((run) => saveResult(questionId, { run }))
+			// One result at a time: a new Run closes the Submit result.
+			.then((run) => saveResult(questionId, { run, submit: null }))
 			.catch((err) => setError(err.message))
 			.finally(() => setLoadingAction(null));
 	};
@@ -340,6 +347,11 @@ export function EditorProvider({ children, questionIds, submit, shareCode, readO
 		(submit ?? api.submit.bind(api))(questionId, code)
 			.then((result) => {
 				saveResult(questionId, { submit: result });
+				// Solved for the first time: tell the page so it can celebrate.
+				if (result.verdict === 'Accepted' && questionStatus[questionId] !== 'solved') {
+					const position = questions.findIndex((question) => question.question_id === questionId) + 1;
+					setSolveMoment((current) => ({ id: (current?.id ?? 0) + 1, position }));
+				}
 				// A solved question stays solved, whatever comes after.
 				setQuestionStatus((current) => ({
 					...current,
@@ -374,6 +386,8 @@ export function EditorProvider({ children, questionIds, submit, shareCode, readO
 				onSubmit,
 				runResult: shownResults?.run ?? null,
 				submitResult: shownResults?.submit ?? null,
+				solveMoment,
+				closeSubmitResult: () => currentQuestion && saveResult(currentQuestion.question_id, { submit: null }),
 				submitError: shownResults?.submitError ?? null,
 				loadingAction,
 				isLoading: loadingAction !== null,

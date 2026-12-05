@@ -254,7 +254,7 @@ describe('run and submit', () => {
 
 // Pseudocode: "After Submit returns Wrong Answer, the page shows "Wrong Answer"
 // between the monaco editor and the Case 1, Case 2, Case 3 tabs"
-it('US-4-T-2 shows "Wrong Answer" between the editor and the Case tabs after a Wrong Answer Submit', async () => {
+it('US-4-T-2 shows "Wrong Answer" in the question pane, not between the editor and the Case tabs, after a Wrong Answer Submit', async () => {
 	// Arrange: serve the 3 problems, and make the judge answer Wrong Answer for question 1.
 	// The response has the same shape CodeService returns for a judged submission.
 	stubFetch((url) => {
@@ -281,14 +281,12 @@ it('US-4-T-2 shows "Wrong Answer" between the editor and the Case tabs after a W
 	// which is the failure we expect until the result is displayed.
 	const verdict = await screen.findByText('Wrong Answer');
 	const editor = screen.getByTestId('monaco');
-	const firstCaseTab = screen.getByRole('button', { name: 'Case 1' });
 
-	// Assert (one expect): in page order the verdict comes after the editor AND before the tabs.
-	// compareDocumentPosition returns a bitmask; DOCUMENT_POSITION_FOLLOWING means
-	// "the argument comes later in the page than the element it is called on".
-	const afterEditor = editor.compareDocumentPosition(verdict) & Node.DOCUMENT_POSITION_FOLLOWING;
-	const beforeTabs = verdict.compareDocumentPosition(firstCaseTab) & Node.DOCUMENT_POSITION_FOLLOWING;
-	expect(Boolean(afterEditor && beforeTabs)).toBe(true);
+	// Assert (one expect): the Submit result takes over the question pane, which is
+	// laid out before the editor, so in page order the verdict comes BEFORE the editor
+	// (it no longer sits between the editor and the Case tabs). DOCUMENT_POSITION_FOLLOWING
+	// means "the argument comes later in the page than the element it is called on".
+	expect(Boolean(verdict.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
 });
 
 // NOTE: kept as its own test on purpose, separate from the "Wrong Answer" test above.
@@ -296,7 +294,7 @@ it('US-4-T-2 shows "Wrong Answer" between the editor and the Case tabs after a W
 // intentional: one pseudocode line = one test. Do not merge the two or extract a shared helper.
 // Pseudocode: "After Submit returns Accepted the page shows "Accepted"
 // between the monaco editor and the Case 1, Case 2, Case 3 tabs"
-it('US-4-T-2 shows "Accepted" between the editor and the Case tabs after an Accepted Submit', async () => {
+it('US-4-T-2 shows "Accepted" in the question pane, not between the editor and the Case tabs, after an Accepted Submit', async () => {
 	// Arrange: serve the 3 problems, and make the judge answer Accepted for question 1.
 	// All 3 tests passed, so there is no failing case, expected value or response.
 	stubFetch((url) => {
@@ -323,19 +321,17 @@ it('US-4-T-2 shows "Accepted" between the editor and the Case tabs after an Acce
 	// US-10-T-9: the Submit button also says "Accepted" for a moment, so look in the result panel.
 	const verdict = await within(await screen.findByRole('region', { name: 'Submission result' })).findByText('Accepted');
 	const editor = screen.getByTestId('monaco');
-	const firstCaseTab = screen.getByRole('button', { name: 'Case 1' });
 
-	// Assert (one expect): in page order the verdict comes after the editor AND before the tabs.
-	// compareDocumentPosition returns a bitmask; DOCUMENT_POSITION_FOLLOWING means
-	// "the argument comes later in the page than the element it is called on".
-	const afterEditor = editor.compareDocumentPosition(verdict) & Node.DOCUMENT_POSITION_FOLLOWING;
-	const beforeTabs = verdict.compareDocumentPosition(firstCaseTab) & Node.DOCUMENT_POSITION_FOLLOWING;
-	expect(Boolean(afterEditor && beforeTabs)).toBe(true);
+	// Assert (one expect): the Submit result takes over the question pane, which is
+	// laid out before the editor, so in page order the verdict comes BEFORE the editor
+	// (it no longer sits between the editor and the Case tabs). DOCUMENT_POSITION_FOLLOWING
+	// means "the argument comes later in the page than the element it is called on".
+	expect(Boolean(verdict.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
 });
 
 // Pseudocode: "After Submit, the page shows how many tests passed out of the total
 // between the monaco editor and the Case 1, Case 2, Case 3 tabs"
-it('US-4-T-2 shows the passed count "1 / 3" between the editor and the Case tabs after a Submit', async () => {
+it('US-4-T-2 shows the passed count "1 / 3" in the question pane, not between the editor and the Case tabs, after a Submit', async () => {
 	// Arrange: serve the 3 problems, and make the judge answer for question 1 with
 	// passed: 1 and total: 3. The response has every field CodeService returns.
 	stubFetch((url) => {
@@ -362,14 +358,12 @@ it('US-4-T-2 shows the passed count "1 / 3" between the editor and the Case tabs
 	// which is the failure expected until the passed count is displayed.
 	const passed = await screen.findByText('1 / 3');
 	const editor = screen.getByTestId('monaco');
-	const firstCaseTab = screen.getByRole('button', { name: 'Case 1' });
 
-	// Assert (one expect): in page order the passed count comes after the editor AND before the tabs.
-	// compareDocumentPosition returns a bitmask; DOCUMENT_POSITION_FOLLOWING means
-	// "the argument comes later in the page than the element it is called on".
-	const afterEditor = editor.compareDocumentPosition(passed) & Node.DOCUMENT_POSITION_FOLLOWING;
-	const beforeTabs = passed.compareDocumentPosition(firstCaseTab) & Node.DOCUMENT_POSITION_FOLLOWING;
-	expect(Boolean(afterEditor && beforeTabs)).toBe(true);
+	// Assert (one expect): the Submit result takes over the question pane, which is
+	// laid out before the editor, so in page order the passed count comes BEFORE the editor
+	// (it no longer sits between the editor and the Case tabs). DOCUMENT_POSITION_FOLLOWING
+	// means "the argument comes later in the page than the element it is called on".
+	expect(Boolean(passed.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
 });
 
 // Pseudocode: "After a failed Submit the page shows the test case that failed"

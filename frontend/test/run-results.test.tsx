@@ -143,7 +143,7 @@ async function submitCode() {
 }
 
 // The verdict text in the result panel (its exact words).
-const verdictIn = (panel: HTMLElement, verdict: string) => within(panel).getByText(verdict, { selector: 'p' });
+const verdictIn = (panel: HTMLElement, verdict: string) => within(panel).getByText(verdict, { selector: 'h2' });
 
 // The block under a label such as "Stdout": OutputBlock renders the label, then the block.
 const blockUnder = (label: HTMLElement) => label.nextElementSibling as HTMLElement;
@@ -155,7 +155,7 @@ describe('US-8-T-3 Submit verdict in words and colour', () => {
 	it('US-8-T-3 shows the words "Accepted" after an Accepted Submit', async () => {
 		await renderEditor({ submit: submitResult('Accepted') });
 		const panel = await submitCode();
-		expect(within(panel).getByText('Accepted', { selector: 'p' })).toBeTruthy();
+		expect(within(panel).getByText('Accepted', { selector: 'h2' })).toBeTruthy();
 	});
 
 	it('US-8-T-3 shows an Accepted verdict in the primary color', async () => {
@@ -167,7 +167,7 @@ describe('US-8-T-3 Submit verdict in words and colour', () => {
 	it('US-8-T-3 shows the words "Wrong Answer" after a Wrong Answer Submit', async () => {
 		await renderEditor({ submit: submitResult('Wrong Answer') });
 		const panel = await submitCode();
-		expect(within(panel).getByText('Wrong Answer', { selector: 'p' })).toBeTruthy();
+		expect(within(panel).getByText('Wrong Answer', { selector: 'h2' })).toBeTruthy();
 	});
 
 	it('US-8-T-3 shows a Wrong Answer verdict in the danger color', async () => {
@@ -343,7 +343,7 @@ describe('US-8-T-3 Output Limit Exceeded', () => {
 	it('US-8-T-3 shows the words "Output Limit Exceeded" after an Output Limit Exceeded Submit', async () => {
 		await renderEditor({ submit: submitResult('Output Limit Exceeded') });
 		const panel = await submitCode();
-		expect(within(panel).getByText('Output Limit Exceeded', { selector: 'p' })).toBeTruthy();
+		expect(within(panel).getByText('Output Limit Exceeded', { selector: 'h2' })).toBeTruthy();
 	});
 
 	it('US-8-T-3 shows an Output Limit Exceeded verdict in the danger color', async () => {
