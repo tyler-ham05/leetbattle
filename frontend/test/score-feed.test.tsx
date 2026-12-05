@@ -302,12 +302,13 @@ describe('game page wiring', () => {
 		stubFetch((url) => jsonResponse(makeProblem(Number(url.split('/').pop()), 'Easy')));
 	});
 
-	it('US-4-T-6 shows "Your team solved Q2" during a match when a new game state says so', () => {
+	it('US-4-T-6 shows "You solved Q2" during a 1v1 match when a new game state says so', () => {
 		configureGame({});
 		const { rerender } = render(<GamePage />);
 		configureGame({ solved: { a: ['valid-parentheses'], b: [] } });
 		rerender(<GamePage />);
-		expect(screen.getByText('Your team solved Q2')).toBeTruthy();
+		// The page's match is a 1v1 (one player per team), so it says "You".
+		expect(screen.getByText('You solved Q2')).toBeTruthy();
 	});
 
 	it('US-4-T-6 lists the match\'s questions on the result screen', () => {

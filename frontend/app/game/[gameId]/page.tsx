@@ -245,7 +245,7 @@ function GameContent() {
 						</>
 					)}
 				/>
-				<ScoreFeed pool={game.problemPool} solved={game.solved} myTeam={myTeam} />
+				<ScoreFeed pool={game.problemPool} solved={game.solved} myTeam={myTeam} solo={game.players.length === 2} />
 				{errorAlert}
 				{/* Team chat (US-3-T-2) goes over the game socket, so only teammates see it,
 				    and starts with the team's earlier messages (US-3-T-3).
