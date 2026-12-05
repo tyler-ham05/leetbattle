@@ -14,7 +14,8 @@ function isWarm() {
 	return openCount > 0 || (sinceClose >= 0 && sinceClose < WARM_MS);
 }
 
-export default function Tooltip({ label, children }: { label: string; children: ReactNode }) {
+// `delay` overrides how long the first tooltip waits (ms).
+export default function Tooltip({ label, children, delay = DELAY_MS }: { label: string; children: ReactNode; delay?: number }) {
 	const [open, setOpen] = useState(false);
 	const [instant, setInstant] = useState(false);
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -32,7 +33,7 @@ export default function Tooltip({ label, children }: { label: string; children: 
 		if (isWarm()) {
 			markOpen(true);
 		} else {
-			timer.current = setTimeout(() => markOpen(false), DELAY_MS);
+			timer.current = setTimeout(() => markOpen(false), delay);
 		}
 	};
 	const hide = () => {
