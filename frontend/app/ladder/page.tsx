@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import RequireAuth from '../login/protected';
+import Tooltip from '../_shared/tooltip';
 import { useAuth } from '../login/context';
 import HomeTopBar from '../_home/components/topbar';
 import { markLadderGame } from '../_shared/ladder-games';
@@ -29,6 +30,9 @@ const GAMEMODES = ['Classic'];
 // plays for START_MS before the game opens. GameService starts the match 5
 // seconds after creating it, so every player still arrives in time.
 // Match screens: 1.2 s (not 0.6), so the rivals' ranks on the seats can be read.
+// The PLAY hint (Space) shows this quickly, like the editor's Run and Submit hints.
+const PLAY_TIP_MS = 100;
+const HOTKEY_TIP_MS = 100;
 const FOUND_MS = 1200;
 const START_MS = 2800;
 
@@ -57,7 +61,7 @@ function Chevron() {
 // A dropdown tile: its label, the current value in large type (a new value
 // rolls in from above or below) and a menu of options under it. Named after
 // its value ("Team size 2v2") so a screen reader hears the choice.
-function Tile<T extends string>({ label, value, options, onPick, disabled, large }: {
+function Tile<T extends string>({ label, value, options, onPick, disabled, large, hint }: {
 	label: string;
 	value: T;
 	options: T[];
@@ -65,6 +69,8 @@ function Tile<T extends string>({ label, value, options, onPick, disabled, large
 	disabled: boolean;
 	// The team size ("2v2") is set a little larger than the gamemode.
 	large?: boolean;
+	// A hover hint for the tile's hotkeys, hidden while its menu is open or it is locked.
+	hint?: string;
 }) {
 	const [open, setOpen] = useState(false);
 	const ref = useRef<HTMLDivElement>(null);
@@ -87,34 +93,41 @@ function Tile<T extends string>({ label, value, options, onPick, disabled, large
 		};
 	}, [open]);
 
+	const tile = (
+		<button
+			type="button"
+			aria-label={`${label} ${value}`}
+			aria-haspopup="true"
+			aria-expanded={open && !disabled}
+			disabled={disabled}
+			onClick={() => setOpen((current) => !current)}
+			className={`${FOCUS} lb-press group flex h-[92px] w-full flex-col items-center justify-between rounded-[14px] border border-line bg-surface px-4 py-3.5 text-center text-ink hover:enabled:border-primary/55 aria-expanded:border-primary active:enabled:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50`}
+		>
+			{/* The chevron sits right after the label, centered with it as one unit. */}
+			<span className="flex items-center justify-center gap-1.5 text-xs font-semibold tracking-[0.1em] text-muted">
+				{label.toUpperCase()}
+				<Chevron />
+			</span>
+			<span className="lb-lad-roll relative block h-[34px] w-full overflow-hidden" aria-hidden="true">
+				{options.map((option, index) => (
+					<span
+						key={option}
+						data-at={index < at ? 'above' : index > at ? 'below' : 'on'}
+						className={`inset-x-0 text-center text-[32px] leading-[34px] font-extrabold tracking-[-0.03em] ${large ? '' : 'text-[28px]'}`}
+					>
+						{option}
+					</span>
+				))}
+			</span>
+		</button>
+	);
 	return (
 		<div ref={ref} className="relative">
-			<button
-				type="button"
-				aria-label={`${label} ${value}`}
-				aria-haspopup="true"
-				aria-expanded={open && !disabled}
-				disabled={disabled}
-				onClick={() => setOpen((current) => !current)}
-				className={`${FOCUS} lb-press group flex h-[92px] w-full flex-col items-center justify-between rounded-[14px] border border-line bg-surface px-4 py-3.5 text-center text-ink hover:enabled:border-primary/55 aria-expanded:border-primary active:enabled:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50`}
-			>
-				{/* The chevron sits right after the label, centered with it as one unit. */}
-				<span className="flex items-center justify-center gap-1.5 text-xs font-semibold tracking-[0.1em] text-muted">
-					{label.toUpperCase()}
-					<Chevron />
-				</span>
-				<span className="lb-lad-roll relative block h-[34px] w-full overflow-hidden" aria-hidden="true">
-					{options.map((option, index) => (
-						<span
-							key={option}
-							data-at={index < at ? 'above' : index > at ? 'below' : 'on'}
-							className={`inset-x-0 text-center text-[32px] leading-[34px] font-extrabold tracking-[-0.03em] ${large ? '' : 'text-[28px]'}`}
-						>
-							{option}
-						</span>
-					))}
-				</span>
-			</button>
+			{hint ? (
+				<Tooltip label={hint} delay={HOTKEY_TIP_MS} className="flex w-full" off={open || disabled}>
+					{tile}
+				</Tooltip>
+			) : tile}
 			{open && !disabled && (
 				<div className="lb-enter absolute inset-x-0 top-[calc(100%+6px)] z-10 flex flex-col rounded-xl border border-line bg-surface p-1 shadow-xl">
 					{options.map((option) => (
@@ -335,6 +348,47 @@ function Ladder() {
 		setInvite(new URLSearchParams(window.location.search).get('party'));
 	}, []);
 
+	const canPlay = connected && partySize <= TEAM[size];
+	function play() {
+		socket?.emit('queue:join', size);
+	}
+
+	function leave() {
+		socket?.emit('queue:leave');
+	}
+
+	// Hotkeys: 1, 2 and 3 pick the team size, and Space presses PLAY, or LEAVE
+	// while waiting in the queue. The size can only change before Play, and none
+	// of it works once a match is found, while typing, while a dialog is open,
+	// or with Ctrl, Cmd or Alt held. Read through a ref so the listener is added
+	// once and always sees the latest state.
+	const hotkeys = useRef<(_event: KeyboardEvent) => void>(() => undefined);
+	hotkeys.current = (event) => {
+		if (matched || inviting || invite || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+		const target = event.target as HTMLElement | null;
+		if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+		// Digit1 and Numpad1 as well as "1", so other keyboard layouts work.
+		const digit = /^(?:Digit|Numpad)([123])$/.exec(event.code)?.[1] ?? event.key;
+		const picked = ({ '1': '1v1', '2': '2v2', '3': '3v3' } as Record<string, QueueMode | undefined>)[digit];
+		if (picked) {
+			// A party never picks a team size it doesn't fit in.
+			if (!busy && partySize <= TEAM[picked]) setSize(picked);
+			return;
+		}
+		if (event.key === ' ' || event.code === 'Space') {
+			// Space would also press whatever button is focused, so take it over.
+			event.preventDefault();
+			(document.activeElement as HTMLElement | null)?.blur?.();
+			if (busy) leave();
+			else if (canPlay) play();
+		}
+	};
+	useEffect(() => {
+		const listener = (event: KeyboardEvent) => hotkeys.current(event);
+		window.addEventListener('keydown', listener);
+		return () => window.removeEventListener('keydown', listener);
+	}, []);
+
 	function answerInvite(join: boolean) {
 		if (join && invite) socket?.emit('party:join', invite);
 		setInvite(null);
@@ -400,7 +454,7 @@ function Ladder() {
 			<main className="lb-lad-main relative mx-auto flex w-full max-w-[440px] flex-1 flex-col px-6">
 				<h1 className="m-0 text-center text-[64px] leading-none font-black tracking-[-0.05em]">Ladder</h1>
 				<div className="grid grid-cols-2 gap-3.5">
-					<Tile label="Team size" value={shownSize} options={SIZES} onPick={setSize} disabled={busy} large />
+					<Tile label="Team size" value={shownSize} options={SIZES} onPick={setSize} disabled={busy} large hint="Press 1, 2 or 3" />
 					<Tile label="Gamemode" value={gamemode} options={GAMEMODES} onPick={setGamemode} disabled={busy} />
 				</div>
 				{/* The team columns hang off the rank card: the first seat lines up with its top. */}
@@ -437,7 +491,7 @@ function Ladder() {
 						<button
 							type="button"
 							aria-label="Leave"
-							onClick={() => socket?.emit('queue:leave')}
+							onClick={leave}
 							disabled={Boolean(matched)}
 							className={`${FOCUS} lb-press flex size-[72px] flex-col items-center justify-center gap-1 rounded-[14px] border border-line bg-surface text-[11px] font-semibold text-ink hover:enabled:bg-raised active:enabled:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40`}
 						>
@@ -446,14 +500,16 @@ function Ladder() {
 						</button>
 					</div>
 				) : (
-					<button
-						type="button"
-						onClick={() => socket?.emit('queue:join', size)}
-						disabled={!connected || partySize > TEAM[size]}
-						className={`${FOCUS} lb-press lb-press-lift lb-enter h-[72px] w-full rounded-[14px] bg-primary text-[22px] font-black tracking-[0.24em] text-on-primary hover:enabled:brightness-105 active:enabled:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40`}
-					>
-						PLAY
-					</button>
+					<Tooltip label="Space" delay={PLAY_TIP_MS} className="flex w-full">
+						<button
+							type="button"
+							onClick={play}
+							disabled={!canPlay}
+							className={`${FOCUS} lb-press lb-press-lift lb-enter h-[72px] w-full rounded-[14px] bg-primary text-[22px] font-black tracking-[0.24em] text-on-primary hover:enabled:brightness-105 active:enabled:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40`}
+						>
+							PLAY
+						</button>
+					</Tooltip>
 				)}
 				{error && <div role="alert" className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">{error.message}</div>}
 			</main>
