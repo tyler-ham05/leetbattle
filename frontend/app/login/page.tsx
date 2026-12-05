@@ -115,7 +115,7 @@ export default function LoginPage() {
 			<>
 				<PageLoader variant="pen" />
 				<HomeTopBar />
-				<AuthCard title="Check your email" step={step}>
+				<AuthCard title="Check your email" step={step} centered>
 					<div className="flex flex-col gap-4">
 						<AuthCheck />
 						<p role="status" className="lb-rise text-sm text-muted" style={{ animationDelay: '0.35s' }}>
@@ -123,8 +123,10 @@ export default function LoginPage() {
 						</p>
 						<div className="lb-rise flex flex-col gap-3" style={{ animationDelay: '0.5s' }}>
 							<ResendButton onResend={() => new AuthAPIService().requestPasswordReset(email).catch(() => undefined)} />
-							<AuthTextButton onClick={() => go('forgot')}>Use a different email</AuthTextButton>
-							<AuthTextButton onClick={backToLogin}>Back to log in</AuthTextButton>
+							<div className="flex flex-wrap justify-center gap-x-6 gap-y-2">
+								<AuthTextButton onClick={() => go('forgot')}>Use a different email</AuthTextButton>
+								<AuthTextButton onClick={backToLogin}>Back to log in</AuthTextButton>
+							</div>
 						</div>
 					</div>
 				</AuthCard>

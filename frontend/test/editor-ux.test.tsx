@@ -500,8 +500,10 @@ describe('results belong to their question', () => {
 		await renderEditor({ submits: [ACCEPTED] });
 		await submitCode('Accepted');
 		await openQuestion(2);
-		await openQuestion(1);
-		expect(screen.queryByRole('region', { name: 'Submission result' })).not.toBeNull();
+		// Question 1's result takes over its description, so its heading is hidden:
+		// go back with the tab and wait for the result itself.
+		await userEvent.click(screen.getByRole('button', { name: '1' }));
+		expect(await screen.findByRole('region', { name: 'Submission result' })).not.toBeNull();
 	});
 
 	it('shows no run output on a question that was not run', async () => {

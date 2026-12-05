@@ -19,9 +19,10 @@ interface Line {
 
 // One line under the match top bar when a team newly solves a question
 // (US-4-T-6): "Your team solved Q2", in that team's color, for 4 seconds.
+// In a 1v1 (`solo`) it reads "You solved Q2" / "Rival solved Q2", as the scoreboard does.
 // Q is the question's position in the pool. A newer solve replaces the line;
 // whatever was solved before the page loaded shows nothing.
-export default function ScoreFeed({ pool, solved, myTeam }: { pool: PoolProblem[]; solved: Record<TeamId, string[]>; myTeam?: TeamId }) {
+export default function ScoreFeed({ pool, solved, myTeam, solo = false }: { pool: PoolProblem[]; solved: Record<TeamId, string[]>; myTeam?: TeamId; solo?: boolean }) {
 	const [seen, setSeen] = useState(solved);
 	const [line, setLine] = useState<Line | null>(null);
 	// The question (1-based) the player's team just solved before the rival team.
@@ -35,7 +36,8 @@ export default function ScoreFeed({ pool, solved, myTeam }: { pool: PoolProblem[
 				.map((taskId) => pool.findIndex((problem) => problem.taskId === taskId))
 				.find((index) => index >= 0);
 			if (position !== undefined) {
-				setLine({ id: (line?.id ?? 0) + 1, text: `${team.name} solved Q${position + 1}`, color: team.color });
+				const who = solo && myTeam ? (team.id === myTeam ? 'You' : 'Rival') : team.name;
+				setLine({ id: (line?.id ?? 0) + 1, text: `${who} solved Q${position + 1}`, color: team.color });
 			}
 		}
 		// The player's own team got a question the rival team hasn't: a moment.
