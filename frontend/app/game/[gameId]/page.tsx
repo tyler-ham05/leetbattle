@@ -180,6 +180,9 @@ function MatchEditor({ questionIds, defaultQuestionId, submit, shareCode, teamma
 	);
 }
 
+// How many times the page asks for the player's new rating after a ladder game.
+const RANK_REFRESH_TRIES = 4;
+
 function GameContent() {
 	const { gameId } = useParams<{ gameId: string }>();
 	const { user, refresh } = useAuth();
@@ -190,10 +193,28 @@ function GameContent() {
 	// recent matches hold this game's rating change, shown after the result.
 	const ended = Boolean(result);
 	const [showRank, setShowRank] = useState(false);
-	useEffect(() => {
-		if (ended && ladder && typeof refresh === 'function') void refresh();
-	}, [ended, ladder, refresh]);
 	const rankChange = ended && ladder ? rankChangeFor(user?.recentMatches, gameId) : null;
+	// GameService tells the players the result without waiting for AuthService to
+	// save the match, so the first reload can come back before it is there. Keep
+	// asking once a second (within the result screen's countdown) until it is.
+	const refreshRef = useRef(refresh);
+	refreshRef.current = refresh;
+	const hasRankChange = rankChange !== null;
+	// Set once the tries run out with no rating change, so the result can say so.
+	const [rankGaveUp, setRankGaveUp] = useState(false);
+	useEffect(() => {
+		if (!ended || !ladder || hasRankChange || typeof refreshRef.current !== 'function') return;
+		void refreshRef.current();
+		let tries = 1;
+		const again = setInterval(() => {
+			if (tries++ >= RANK_REFRESH_TRIES) {
+				setRankGaveUp(true);
+				return clearInterval(again);
+			}
+			void refreshRef.current();
+		}, 1000);
+		return () => clearInterval(again);
+	}, [ended, ladder, hasRankChange]);
 	const joined = connected && game !== null;
 	const playing = joined && game.phase === 'playing' && !result;
 	const banning = joined && game.phase === 'banning' && !result;
@@ -291,6 +312,7 @@ function GameContent() {
 				<ResultScreen
 					ladder={ladder}
 					onLadderDone={rankChange ? () => setShowRank(true) : undefined}
+					rankUnavailable={ladder && !rankChange && rankGaveUp}
 					result={result}
 					myTeam={myTeam}
 					scores={game?.scores ?? { a: 0, b: 0 }}

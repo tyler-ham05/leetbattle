@@ -160,11 +160,13 @@ function BackToLadder({ onDone }: { onDone?: () => void }) {
 // aren't one of the players), so a draw or an onlooker gets neither Victory!
 // nor Defeat, just who won.
 // A ladder game (`ladder`) has no Play again: the player goes back to the Ladder.
-export default function ResultScreen({ result, myTeam, scores, players, pool, solved, questionPoints, ladder = false, onLadderDone }: {
+export default function ResultScreen({ result, myTeam, scores, players, pool, solved, questionPoints, ladder = false, onLadderDone, rankUnavailable = false }: {
 	result: GameResult;
 	ladder?: boolean;
 	// Rank emblems: called instead of opening the Ladder when the countdown ends.
 	onLadderDone?: () => void;
+	// A ladder game whose rating change never arrived: say so instead of skipping the rank update silently.
+	rankUnavailable?: boolean;
 	myTeam?: TeamId;
 	scores: Record<TeamId, number>;
 	players: GamePlayer[];
@@ -207,7 +209,10 @@ export default function ResultScreen({ result, myTeam, scores, players, pool, so
 
 			<div className="lb-result-rise flex flex-wrap justify-center gap-3" style={{ '--d': `${BUTTONS_AT}s` } as CSSProperties}>
 				{ladder
-					? <BackToLadder onDone={onLadderDone} />
+					? <>
+						{rankUnavailable && <p role="status" className="m-0 basis-full text-center text-sm text-muted">Rank update unavailable: this match's rating change could not be loaded.</p>}
+						<BackToLadder onDone={onLadderDone} />
+					</>
 					: <Link href="/lobby" className={`${BUTTON} bg-primary text-on-primary`}>Play again</Link>}
 				<Link href="/" className={`${BUTTON} border border-line text-ink hover:bg-raised`}>Home</Link>
 			</div>
