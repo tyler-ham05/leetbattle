@@ -510,6 +510,14 @@ describe('US-7-T-5 another player\'s profile (AC9)', () => {
 });
 
 // Code review fixes.
+// UI fixes: the name writes itself in with the pen wipe, like the Custom Match and Ranked headings.
+describe('the profile name', () => {
+	it('writes itself in with the pen wipe', () => {
+		openOwn();
+		expect(screen.getByRole('heading', { level: 1 }).querySelector('.lb-cm-word')?.textContent).toBe('Ada');
+	});
+});
+
 describe('US-7-T-5 fixes from the code review', () => {
 	// A player who never set a name: AuthService sends displayName (the lobby's name for them).
 	it('shows the display name as the heading when there is no name', () => {

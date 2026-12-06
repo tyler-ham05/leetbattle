@@ -30,13 +30,12 @@ function joinedMonth(createdAt: string): string {
 	return new Date(createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', timeZone: 'UTC' });
 }
 
-// The name's letters drop in one by one; the heading's name is the whole name.
+// The name writes itself in behind a pen tip, like the Custom Match and Ranked headings.
 function Name({ name }: { name: string }) {
 	return (
-		<h1 aria-label={name} className="lb-pc-name">
-			{name.split('').map((letter, i) => (
-				<span key={i} aria-hidden="true" className="lb-pc-letter" style={{ animationDelay: `${(0.25 + i * 0.045).toFixed(3)}s` }}>{letter}</span>
-			))}
+		<h1 aria-label={name} className="lb-pc-name relative">
+			<span className="lb-cm-word inline-block">{name}</span>
+			<span aria-hidden="true" className="lb-cm-tip" />
 		</h1>
 	);
 }

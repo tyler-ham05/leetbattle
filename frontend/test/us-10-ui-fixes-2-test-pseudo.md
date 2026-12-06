@@ -33,6 +33,9 @@
  //  - The league under the player card's name should use the app font
  //  - The team names on the match start screen should use the app font
 
+ // The profile name (player-card.test.tsx)
+ //  - The name should write itself in with the pen wipe, like the Custom Match and Ranked headings
+
  // Page loaders (loader.test.tsx)
  //  - Settings should play no loader
  //  - Profile should play no loader
