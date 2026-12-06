@@ -356,26 +356,28 @@ describe('US-10-T-10 Ladder team columns', () => {
 		expect(filledSeats().length).toBe(1);
 	});
 
-	it('US-10-T-10 fills 3 of 4 seats with 3 players waiting in 2v2', () => {
+	it('US-10-T-10 fills only the player\'s seat with 3 players waiting in 2v2 (no match yet)', () => {
 		setQueue('2v2', { '2v2': 3 });
 		render(<LadderPage />);
 
-		expect(filledSeats().length).toBe(3);
+		// Others in the queue may be too far away in rating to ever be matched,
+		// so only a real match fills the other seats.
+		expect(filledSeats().length).toBe(1);
 	});
 
-	it('US-10-T-10 reads 2 / 2 under YOUR TEAM with 3 players waiting in 2v2', () => {
+	it('US-10-T-10 reads 1 / 2 under YOUR TEAM with 3 players waiting in 2v2', () => {
 		setQueue('2v2', { '2v2': 3 });
 		render(<LadderPage />);
 
-		// Seats fill in match order: the player's team first, then the rivals.
-		expect(screen.getByTestId('your-team-count').textContent).toBe('2 / 2');
+		// Only the player sits down until a match is made.
+		expect(screen.getByTestId('your-team-count').textContent).toBe('1 / 2');
 	});
 
-	it('US-10-T-10 reads 1 / 2 under RIVALS with 3 players waiting in 2v2', () => {
+	it('US-10-T-10 reads 0 / 2 under RIVALS with 3 players waiting in 2v2', () => {
 		setQueue('2v2', { '2v2': 3 });
 		render(<LadderPage />);
 
-		expect(screen.getByTestId('rivals-count').textContent).toBe('1 / 2');
+		expect(screen.getByTestId('rivals-count').textContent).toBe('0 / 2');
 	});
 
 	it('US-10-T-10 shows the player\'s name on their own seat', () => {
@@ -387,13 +389,13 @@ describe('US-10-T-10 Ladder team columns', () => {
 		expect(seatName('Your team', 0)).toBe('Ada');
 	});
 
-	it('US-10-T-10 reads Player found on a filled seat that is not the player\'s', () => {
+	it('US-10-T-10 reads Searching, not Player found, on a seat nobody has been matched into', () => {
 		setQueue('2v2', { '2v2': 2 });
 		render(<LadderPage />);
 
-		// The second player is Ada's teammate, but QueueService only sends
-		// names with the match, so the seat says someone is there.
-		expect(seatName('Your team', 1)).toBe('Player found');
+		// Someone else is in the queue, but they may be too far away in rating
+		// to be matched, so the seat does not claim a player was found.
+		expect(seatName('Your team', 1)).toBe('Searching');
 	});
 
 	it('US-10-T-10 reads Searching on an open seat', () => {

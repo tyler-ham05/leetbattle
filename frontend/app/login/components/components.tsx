@@ -6,11 +6,12 @@ export type StepDirection = 'forward' | 'back';
 
 // `step` names the step being shown and the way the user went to reach it; a
 // new step slides in from that side instead of fading in.
-export function AuthCard({ title, step, children }: { title: string; step?: { id: string; direction: StepDirection }; children: ReactNode }) {
+// `centered` centers the title and text, for the cards that end in a check mark.
+export function AuthCard({ title, step, centered = false, children }: { title: string; step?: { id: string; direction: StepDirection }; centered?: boolean; children: ReactNode }) {
 	return (
 		<div className="flex flex-1 items-center justify-center bg-page px-4 font-sans">
 			<div className="w-full max-w-[400px] overflow-hidden rounded-xl border border-line bg-surface p-8">
-				<div key={step?.id} data-step={step?.direction} className="flex flex-col gap-4">
+				<div key={step?.id} data-step={step?.direction} className={`flex flex-col gap-4 ${centered ? 'text-center' : ''}`}>
 					<h1 key={title} className={`${step ? '' : 'lb-rise '}text-2xl font-bold text-ink`}>{title}</h1>
 					{children}
 				</div>
@@ -118,7 +119,7 @@ export function AuthTextButton({ className = '', ...props }: ButtonHTMLAttribute
 // A circle and tick that draw themselves.
 export function AuthCheck() {
 	return (
-		<svg className="lb-auth-check" width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+		<svg className="lb-auth-check mx-auto block" width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
 			<circle cx="22" cy="22" r="19" />
 			<path d="M14 22.5l5.5 5.5L30.5 17" />
 		</svg>

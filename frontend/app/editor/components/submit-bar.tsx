@@ -79,6 +79,9 @@ function ButtonLabel({ text, busy, check }: { text: string; busy: boolean; check
 
 // Shared by Run and Submit: today's size while idle or busy, a little wider
 // while a result is on it. Its own transition keeps the 0.97 press (scale).
+// The shortcut hints on Run and Submit show quickly; other tooltips keep the default wait.
+const SHORTCUT_TIP_MS = 100;
+
 const BUTTON = 'flex h-8 items-center justify-center whitespace-nowrap rounded-md border-[1.5px] border-transparent px-3 text-sm font-medium disabled:cursor-not-allowed [transition:scale_150ms_ease-out,width_300ms_cubic-bezier(0.22,1,0.36,1),color_200ms_ease,background-color_200ms_ease,opacity_200ms_ease]';
 
 // What the result does to a button: a pass nods, a fail shakes and turns red.
@@ -118,7 +121,7 @@ export default function SubmitBar() {
 
 	return (
 		<div className="flex items-center justify-end gap-2 border-b border-line px-4 py-2">
-			<Tooltip label={`${mod} Enter`}>
+			<Tooltip label={`${mod} Enter`} delay={SHORTCUT_TIP_MS}>
 				<button
 					onClick={onRun}
 					disabled={isLoading}
@@ -130,7 +133,7 @@ export default function SubmitBar() {
 					<ButtonLabel key={runText} text={runText} busy={running} check={runResult?.kind === 'pass'} />
 				</button>
 			</Tooltip>
-			<Tooltip label={`${mod} Shift Enter`}>
+			<Tooltip label={`${mod} Shift Enter`} delay={SHORTCUT_TIP_MS}>
 				<button
 					onClick={onSubmit}
 					disabled={isLoading}

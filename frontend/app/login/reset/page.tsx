@@ -38,7 +38,7 @@ function ResetForm() {
 
 	if (done) {
 		return (
-			<AuthCard title="Password changed">
+			<AuthCard title="Password changed" centered>
 				<AuthCheck />
 				<Link href="/login" className="flex h-[46px] w-full items-center justify-center rounded-lg bg-primary text-sm font-semibold text-on-primary">
 					Log in

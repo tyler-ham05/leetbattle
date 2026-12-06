@@ -2,6 +2,7 @@ import EditorLayout from './components/editor-layout';
 import HomeTopBar from '../_home/components/topbar';
 import { EditorProvider } from './context';
 import RequireAuth from '../login/protected';
+import SolveMoment from './components/solve-moment';
 import PageLoader from '../_shared/page-loader';
 
 // Practice: just the problems and the editor. No scores, timer or team chat,
@@ -14,6 +15,7 @@ export default function editor() {
 					<PageLoader variant="pen" />
 					<HomeTopBar />
 					<EditorLayout />
+					<SolveMoment />
 				</div>
 			</EditorProvider>
 		</RequireAuth>

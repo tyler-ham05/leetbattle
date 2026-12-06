@@ -14,7 +14,10 @@ function isWarm() {
 	return openCount > 0 || (sinceClose >= 0 && sinceClose < WARM_MS);
 }
 
-export default function Tooltip({ label, children }: { label: string; children: ReactNode }) {
+// `delay` overrides how long the first tooltip waits (ms); `className` is how the
+// wrapper sits in its row (inline by default, `flex w-full` around a full-width button).
+// `off` keeps the tooltip from showing (e.g. while a menu under it is open).
+export default function Tooltip({ label, children, delay = DELAY_MS, className = 'inline-flex', off = false }: { label: string; children: ReactNode; delay?: number; className?: string; off?: boolean }) {
 	const [open, setOpen] = useState(false);
 	const [instant, setInstant] = useState(false);
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -32,7 +35,7 @@ export default function Tooltip({ label, children }: { label: string; children: 
 		if (isWarm()) {
 			markOpen(true);
 		} else {
-			timer.current = setTimeout(() => markOpen(false), DELAY_MS);
+			timer.current = setTimeout(() => markOpen(false), delay);
 		}
 	};
 	const hide = () => {
@@ -49,9 +52,9 @@ export default function Tooltip({ label, children }: { label: string; children: 
 	useEffect(() => hide, []);
 
 	return (
-		<span className="relative inline-flex" onPointerEnter={show} onPointerLeave={hide} onFocus={show} onBlur={hide}>
+		<span className={`relative ${className}`} onPointerEnter={show} onPointerLeave={hide} onFocus={show} onBlur={hide}>
 			{children}
-			{open && (
+			{open && !off && (
 				<span
 					role="tooltip"
 					data-instant={String(instant)}

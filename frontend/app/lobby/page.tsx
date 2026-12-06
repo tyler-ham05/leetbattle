@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import RequireAuth from '../login/protected';
 import HomeTopBar from '../_home/components/topbar';
+import Tooltip from '../_shared/tooltip';
 import { AlreadyInLobbyError, LOBBY_SERVICE_URL, hostLobby } from '../lobby/host-lobby';
 import { takeCustomMatchIntro } from './intro';
 
@@ -15,6 +16,9 @@ import { takeCustomMatchIntro } from './intro';
 const BUTTON = 'lb-press inline-flex items-center justify-center font-extrabold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed';
 const PRIMARY = `${BUTTON} h-14 rounded-md bg-primary px-11 text-lg text-on-primary hover:brightness-105 disabled:opacity-55`;
 const OUTLINE = `${BUTTON} h-14 rounded-md border border-line px-8 text-[17px] text-ink hover:bg-raised disabled:opacity-55`;
+
+// The Create hint (Space) shows this quickly, like the editor's Run and Submit hints.
+const CREATE_TIP_MS = 100;
 
 // How long the new code shows in the boxes before the lobby opens.
 const SHOW_CODE_MS = 900;
@@ -92,6 +96,28 @@ function CustomMatchContent() {
 		}
 	}
 
+	// Space creates a lobby, whenever the Create button is on the page. It is left
+	// alone while typing a code (a code never has a space), with Ctrl, Cmd or Alt
+	// held, and once a lobby is being made. Read through a ref so the listener is
+	// added once and always sees the latest state.
+	const canCreate = !made && !complete && !inLobby && !creating;
+	const hotkey = useRef<(_event: KeyboardEvent) => void>(() => undefined);
+	hotkey.current = (event) => {
+		if (event.key !== ' ' && event.code !== 'Space') return;
+		if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+		if ((event.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable="true"]')) return;
+		if (!canCreate) return;
+		// Space would also press whatever button is focused, so take it over.
+		event.preventDefault();
+		(document.activeElement as HTMLElement | null)?.blur?.();
+		void create();
+	};
+	useEffect(() => {
+		const listener = (event: KeyboardEvent) => hotkey.current(event);
+		window.addEventListener('keydown', listener);
+		return () => window.removeEventListener('keydown', listener);
+	}, []);
+
 	return (
 		<div className="flex min-h-screen flex-col bg-page font-sans text-ink">
 			<HomeTopBar />
@@ -160,9 +186,11 @@ function CustomMatchContent() {
 							<span className="h-px flex-1 bg-line" />
 						</div>
 						{createError && <div role="alert" className="text-base text-danger">{createError}</div>}
-						<button type="button" onClick={() => void create()} disabled={creating} className={PRIMARY}>
-							{creating ? 'Creating…' : 'Create a lobby'}
-						</button>
+						<Tooltip label="Space" delay={CREATE_TIP_MS}>
+							<button type="button" onClick={() => void create()} disabled={creating} className={PRIMARY}>
+								{creating ? 'Creating…' : 'Create a lobby'}
+							</button>
+						</Tooltip>
 					</div>
 				))}
 			</main>
