@@ -15,6 +15,7 @@ import RankEmblem from '../_shared/rank-emblem';
 import { usePlayerRanks } from './player-ranks';
 import type { PlayerRank } from './player-ranks';
 import LadderRank from './rank';
+import { takePlayIntro } from '../lobby/intro';
 
 const SIZES: QueueMode[] = ['1v1', '2v2', '3v3'];
 // Players on each team.
@@ -293,6 +294,8 @@ function JoinPartyPrompt({ onAnswer }: { onAnswer: (_join: boolean) => void }) {
 function Ladder() {
 	const router = useRouter();
 	const { user } = useAuth();
+	// The heading's pen wipe, only when opened from the home menu's Play row.
+	const [intro] = useState(takePlayIntro);
 	const { socket, connected, queue, party, matched, error, connect } = useQueueSocket();
 	const [size, setSize] = useState<QueueMode>('2v2');
 	const [inviting, setInviting] = useState(false);
@@ -452,7 +455,10 @@ function Ladder() {
 				<div data-on={busy} className="lb-lad-dim absolute inset-0 bg-page" />
 			</div>
 			<main className="lb-lad-main relative mx-auto flex w-full max-w-[440px] flex-1 flex-col px-6">
-				<h1 className="m-0 text-center text-[64px] leading-none font-black tracking-[-0.05em]">Ladder</h1>
+				<h1 className="relative m-0 self-center text-[64px] leading-none font-black tracking-[-0.05em]">
+					<span className={`${intro ? 'lb-cm-word lb-play-fast' : ''} inline-block`}>Ranked</span>
+					{intro && <span aria-hidden="true" className="lb-cm-tip lb-play-fast" />}
+				</h1>
 				<div className="grid grid-cols-2 gap-3.5">
 					<Tile label="Team size" value={shownSize} options={SIZES} onPick={setSize} disabled={busy} large hint="Press 1, 2 or 3" />
 					<Tile label="Gamemode" value={gamemode} options={GAMEMODES} onPick={setGamemode} disabled={busy} />

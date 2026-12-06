@@ -25,6 +25,7 @@ vi.mock('../app/ladder/socket-context', async (importOriginal) => ({
 }));
 
 import LadderPage from '../app/ladder/page';
+import { markIntroFor } from '../app/lobby/intro';
 
 type QueueMode = '1v1' | '2v2' | '3v3';
 
@@ -62,11 +63,42 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
+// UI fixes: Ranked writes itself in with the pen wipe, only when the home menu's Play row opened the page.
+describe('the Ranked heading', () => {
+	const word = () => screen.getByText('Ranked');
+
+	it('plays the pen wipe when the home menu opened the page', () => {
+		markIntroFor('/ladder');
+		render(<LadderPage />);
+		expect(word().className).toContain('lb-cm-word');
+	});
+
+	it('plays the quicker pen wipe when the home menu opened the page', () => {
+		markIntroFor('/ladder');
+		render(<LadderPage />);
+		expect(word().className).toContain('lb-play-fast');
+	});
+
+	it('shows the heading settled when the page is opened any other way', () => {
+		render(<LadderPage />);
+		expect(word().className).not.toContain('lb-cm-word');
+	});
+
+	it('plays the pen wipe only once per visit from the home menu', () => {
+		markIntroFor('/ladder');
+		render(<LadderPage />);
+		cleanup();
+		render(<LadderPage />);
+		expect(word().className).not.toContain('lb-cm-word');
+	});
+});
+
 describe('US-10-T-10 Ladder before queueing', () => {
-	it('US-10-T-10 reads Ladder as the page heading', () => {
+	// UI fixes: the Play page's heading reads Ranked.
+	it('US-10-T-10 reads Ranked as the page heading', () => {
 		render(<LadderPage />);
 
-		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ladder');
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ranked');
 	});
 
 	it('US-10-T-10 starts the Team size dropdown on 2v2', () => {

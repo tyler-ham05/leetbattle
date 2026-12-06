@@ -7,7 +7,9 @@
 // Each main page should have its own loader, sub pages share one
 //  - Home should play the katana slice
 //  - Practice should play the pen-tip wipe
-//  - Settings should play the pen-tip wipe
+//  - Settings should play no loader (UI fixes)
+//  - Profile should play no loader (UI fixes)
+//  - The pen-tip wipe's wordmark should fill more of the screen: 80px at the smallest, 200px at the largest (UI fixes)
 //  - Sign in should play the pen-tip wipe
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Activity } from 'react';
@@ -28,6 +30,7 @@ import PageLoader, { LOADER_MS } from '../app/_shared/page-loader';
 import Home from '../app/page';
 import EditorPage from '../app/editor/page';
 import SettingsPage from '../app/settings/page';
+import { ProfileScreen } from '../app/profile/components/profile-view';
 import LoginPage from '../app/login/page';
 
 // jsdom has no matchMedia. This stands in for the browser's media query API so a
@@ -126,9 +129,22 @@ describe('which loader each page plays', () => {
 		expect(loader()?.getAttribute('data-loader')).toBe('pen');
 	});
 
-	it('settings plays the pen-tip wipe', () => {
+	// UI fixes: settings opens straight to the page.
+	it('settings plays no loader', () => {
 		render(<SettingsPage />);
-		expect(loader()?.getAttribute('data-loader')).toBe('pen');
+		expect(loader()).toBeNull();
+	});
+
+	// UI fixes: the profile opens straight to the player card.
+	it('profile plays no loader', () => {
+		render(<ProfileScreen>profile</ProfileScreen>);
+		expect(loader()).toBeNull();
+	});
+
+	// UI fixes: practice's wordmark scales with the screen, between 80px and 200px.
+	it('sizes the pen-tip wordmark between 80px and 200px', () => {
+		render(<EditorPage />);
+		expect(document.querySelector('.lb-p-word')?.className).toContain('text-[clamp(80px,13vw,200px)]');
 	});
 
 	it('sign in plays the pen-tip wipe', () => {

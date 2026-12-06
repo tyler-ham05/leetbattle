@@ -1,24 +1,35 @@
-// Custom Match plays its opening (the heading's pen wipe, the tiles and code
-// boxes rising in) only when the player opens it from the home menu: a reload,
-// coming back from a lobby or typing the address shows it settled.
+// Custom Match and Play (the Ladder) play their opening (the heading's pen
+// wipe, with the rest of the page coming in at the same time) only when the
+// player opens them from the home menu: a reload, coming back from a game or
+// lobby, or typing the address shows them settled.
 export const CUSTOM_MATCH = '/lobby';
-const KEY = 'lb-cm-intro';
+export const PLAY = '/ladder';
+const KEYS: Record<string, string> = { [CUSTOM_MATCH]: 'lb-cm-intro', [PLAY]: 'lb-play-intro' };
 
-export function markCustomMatchIntro() {
+function mark(key: string) {
 	try {
-		sessionStorage.setItem(KEY, '1');
+		sessionStorage.setItem(key, '1');
 	} catch {
 		// No storage (private mode): the page just opens settled.
 	}
 }
 
 // True once, right after the home menu opened the page.
-export function takeCustomMatchIntro(): boolean {
+function take(key: string): boolean {
 	try {
-		const marked = sessionStorage.getItem(KEY) === '1';
-		sessionStorage.removeItem(KEY);
+		const marked = sessionStorage.getItem(key) === '1';
+		sessionStorage.removeItem(key);
 		return marked;
 	} catch {
 		return false;
 	}
 }
+
+// Marks the opening for a home menu row, if its page has one.
+export function markIntroFor(href: string) {
+	if (KEYS[href]) mark(KEYS[href]);
+}
+
+export const markCustomMatchIntro = () => mark(KEYS[CUSTOM_MATCH]);
+export const takeCustomMatchIntro = () => take(KEYS[CUSTOM_MATCH]);
+export const takePlayIntro = () => take(KEYS[PLAY]);

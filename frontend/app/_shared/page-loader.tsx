@@ -67,7 +67,7 @@ function Pen() {
 	return (
 		<div className="lb-p-cover">
 			<div className="relative">
-				<Wordmark className="lb-p-word block text-[64px] font-black leading-none tracking-[-0.04em]" />
+				<Wordmark className="lb-p-word block text-[clamp(80px,13vw,200px)] font-black leading-none tracking-[-0.05em]" />
 				<span className="lb-p-tip" />
 			</div>
 		</div>

@@ -1,7 +1,6 @@
 import { useAuth } from '../../login/context';
 import { AuthAPIService } from '../../login/controller';
 import { AuthField, AuthMessage, AuthStatus, AuthSubmitButton } from '../../login/components/components';
-import BackLink from '../../_shared/back-link';
 import ThemeControls from '../../_shared/theme-controls';
 import { SubmitEvent, useState } from 'react';
 
@@ -63,8 +62,7 @@ export function SettingsForm() {
 		<div className="grid w-full max-w-md gap-8 lg:max-w-none lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:items-start lg:gap-12">
 			<div className="flex flex-col gap-8">
 				<div>
-					<BackLink label="Back" />
-					<h1 className="mt-4 text-xl font-semibold">Account settings</h1>
+					<h1 className="text-xl font-semibold">Account settings</h1>
 					<p className="text-sm text-muted">{user?.email}</p>
 				</div>
 

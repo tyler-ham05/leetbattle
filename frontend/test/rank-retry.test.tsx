@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
 	user: null as unknown,
 	refresh: vi.fn(),
 	useGameSocket: vi.fn(),
+	push: vi.fn(),
 }));
 
 vi.mock('@monaco-editor/react', () => ({
@@ -16,7 +17,7 @@ vi.mock('@monaco-editor/react', () => ({
 }));
 vi.mock('socket.io-client', () => ({ io: vi.fn() }));
 vi.mock('next/navigation', () => ({
-	useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+	useRouter: () => ({ push: mocks.push, replace: vi.fn() }),
 	useParams: () => ({ gameId: 'game-1' }),
 }));
 vi.mock('../app/login/context', () => ({
@@ -60,6 +61,7 @@ const THIS_GAME = { gameId: 'game-1', result: 'W', change: 20, ratingAfter: 70, 
 beforeEach(() => {
 	vi.useFakeTimers();
 	mocks.refresh.mockReset();
+	mocks.push.mockReset();
 	stubFetch((url) => jsonResponse(makeProblem(Number(url.split('/').pop()), 'Easy')));
 });
 afterEach(() => {
@@ -108,6 +110,34 @@ describe('the rating change after a ladder game', () => {
 			vi.advanceTimersByTime(1500);
 		});
 		expect(screen.queryByText(MESSAGE)).toBeNull();
+	});
+
+	// UI fixes: the result (Victory / Defeat) shows first; the rank update comes after its countdown.
+	it('keeps the result screen up before the countdown ends', () => {
+		endedGame([THIS_GAME]);
+		render(<GamePage />);
+		act(() => {
+			vi.advanceTimersByTime(5000);
+		});
+		expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+	});
+
+	it('shows the rank update once the countdown ends', () => {
+		endedGame([THIS_GAME]);
+		render(<GamePage />);
+		act(() => {
+			vi.advanceTimersByTime(8000);
+		});
+		expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+	});
+
+	it('opens the Ladder after the countdown when the rating change never arrived', () => {
+		endedGame([]);
+		render(<GamePage />);
+		act(() => {
+			vi.advanceTimersByTime(8000);
+		});
+		expect(mocks.push).toHaveBeenCalledWith('/ladder');
 	});
 
 	it('does not say it when the rating change is there', () => {

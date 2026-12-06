@@ -1,6 +1,5 @@
 'use client';
 import type { ReactNode } from 'react';
-import PageLoader from '../../_shared/page-loader';
 import HomeTopBar from '../../_home/components/topbar';
 import type { PublicProfile } from '../../login/controller';
 import { shownName } from './name';
@@ -16,11 +15,10 @@ export interface ProfileEditor extends CardEditor {
 	description: (_description: string) => Promise<boolean>;
 }
 
-// The page around a profile: the loader, the top bar, then the content.
+// The page around a profile: the top bar, then the content.
 export function ProfileScreen({ children }: { children: ReactNode }) {
 	return (
 		<div className="lb-pc-screen flex flex-1 flex-col bg-page font-sans">
-			<PageLoader variant="pen" />
 			<HomeTopBar />
 			{children}
 		</div>

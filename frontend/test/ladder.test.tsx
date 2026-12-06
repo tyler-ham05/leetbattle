@@ -59,10 +59,11 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('US-7-T-2 Ladder page queues (criterion 2)', () => {
-	it('US-7-T-2 shows Ladder as the page heading', () => {
+	// UI fixes: the Play page's heading reads Ranked.
+	it('US-7-T-2 shows Ranked as the page heading', () => {
 		render(<LadderPage />);
 
-		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ladder');
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ranked');
 	});
 
 	// US-10-T-10: there are no per-queue join buttons any more; the sizes live in the Team size menu.

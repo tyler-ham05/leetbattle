@@ -89,6 +89,23 @@ describe('coming back to the home screen in the same page load', () => {
 	});
 });
 
+// UI fixes: leaving Home before the opening ends (Next hides the page and
+// cancels its timer) must not make the katana play again on the way back.
+describe('leaving the home screen part way through its opening', () => {
+	it('plays no katana opening when the player comes back', async () => {
+		const { unmount } = render(<Home />);
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(HOME_INTRO_MS / 2);
+		});
+		unmount();
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(HOME_INTRO_MS);
+		});
+		render(<Home />);
+		expect(cover()).toBeNull();
+	});
+});
+
 describe('after a new sign-in', () => {
 	it('plays the opening again', async () => {
 		await openAndLeave();

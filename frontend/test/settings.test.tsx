@@ -1,7 +1,7 @@
 // settings page should allow user to change their username
 // settings page should allow user to change their password
 // - user should not be able to change their password if they do not remember their password
-// - clicking the Back link navigates back
+// - there is no Back link: settings is left through the top bar (UI fixes)
 // - clicking the light/dark mode button toggles the theme
 // - Sprint 4: the light/dark button is only in the top bar, not repeated in the Theme section
 // - clicking each color scheme button marks it as the pressed/selected one
@@ -34,11 +34,11 @@ afterEach(() => {
 	document.documentElement.removeAttribute('data-scheme');
 });
 
+// UI fixes: settings is left through the top bar like every other page.
 describe('back link', () => {
-	it('navigates back when clicked', async () => {
+	it('shows no Back button', () => {
 		render(<SettingsPage />);
-		await userEvent.click(screen.getByRole('button', { name: 'Back' }));
-		expect(back).toHaveBeenCalledTimes(1);
+		expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
 	});
 });
 
