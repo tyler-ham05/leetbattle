@@ -216,8 +216,10 @@ function GameContent() {
 		return () => clearInterval(again);
 	}, [ended, ladder, hasRankChange]);
 	useEffect(() => {
-		if (rankChange) setShowRank(true);
-	}, [rankChange]);
+		if (showRank && ladder && !rankChange && rankGaveUp) {
+			router.push('/ladder');
+		}
+	}, [showRank, ladder, rankChange, rankGaveUp, router]);
 	const joined = connected && game !== null;
 	const playing = joined && game.phase === 'playing' && !result;
 	const banning = joined && game.phase === 'banning' && !result;
@@ -314,6 +316,7 @@ function GameContent() {
 				<HomeTopBar />
 				<ResultScreen
 					ladder={ladder}
+					onLadderDone={() => setShowRank(true)}
 					rankUnavailable={ladder && !rankChange && rankGaveUp}
 					result={result}
 					myTeam={myTeam}
