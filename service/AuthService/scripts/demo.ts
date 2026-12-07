@@ -3,7 +3,7 @@
 // Run with `npm run seed:demo` (scripts/seed-demo.ts). Only the demo user is
 // written; no other user or their matches are touched.
 import bcrypt from 'bcryptjs';
-import { pool } from './db';
+import { pool } from '../src/db';
 
 export const DEMO = {
 	email: 'demo@leetbattle.local',

@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import {pool, shutdown} from '../src/db';
-import { prepareDatabase } from '../src/prepare-db';
+import { prepareDatabase } from '../src/utils/prepare-db';
 
 const run = async (file: string) => {
 	const content = fs.readFileSync(file, 'utf8');

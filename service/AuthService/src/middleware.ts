@@ -3,13 +3,9 @@ import { NextFunction, Request, Response } from 'express';
 import { pool } from './db';
 import { decryptJwe } from './utils/jwe';
 import { RateLimiter } from './utils/rate-limit';
+import type { AuthedRequest } from './types';
 
 export { resetRateLimits } from './utils/rate-limit';
-
-export interface AuthedRequest extends Request {
-	userId?: string;
-	userEmail?: string;
-}
 
 export async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
 	const header = req.headers.authorization;

@@ -1,4 +1,4 @@
-import { pool } from './db';
+import { pool } from '../db';
 
 // US-7-T-4: brings an existing database up to date for draws, which came back
 // after the remove-draws PR. AuthService runs it every time it starts

@@ -5,7 +5,6 @@ import { limitByIp, requireAuth, requireInternalKey } from './middleware';
 import {
 	getRoot,
 	login,
-	logout,
 	me,
 	signup,
 	changePassword,
@@ -16,8 +15,7 @@ import {
 	setPicture,
 	removePicture,
 	getUser,
-	demoMatch,
-} from './service';
+} from './controller';
 
 const app = express();
 
@@ -40,7 +38,6 @@ app.get('/', getRoot);
 
 app.post('/signup', signup);
 app.post('/login', login);
-app.post('/logout', logout);
 app.get('/me', requireAuth, me);
 app.post('/password', requireAuth, changePassword);
 app.post('/password/forgot', limitByIp(RESET_LIMIT, RESET_WINDOW_MS), forgotPassword);
@@ -49,9 +46,6 @@ app.patch('/account', requireAuth, updateAccount);
 app.put('/account/picture', requireAuth, setPicture);
 app.delete('/account/picture', requireAuth, removePicture);
 app.get('/users/:id', requireAuth, getUser);
-// DEV ONLY (answers 404 unless DEV_TOOLS=true): a demo match that changes the real rating.
-app.post('/dev/demo-match', requireAuth, demoMatch);
-// US-7-T-1: GameService reports each finished match here (see requireInternalKey).
 app.post('/internal/match-results', requireInternalKey, reportMatchResult);
 
 const errorHandler: ErrorRequestHandler = (err, _req, res, _next: NextFunction) => {
