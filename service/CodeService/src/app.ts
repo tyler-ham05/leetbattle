@@ -5,7 +5,14 @@ import type { NextFunction, ErrorRequestHandler } from 'express';
 
 const app = express();
 
-app.use(cors());
+// Allowed to call this service directly: the editor's own frontend origin
+// (FRONTEND_URL, e.g. the live deployed site).
+const origins = (process.env.FRONTEND_URL ?? '')
+	.split(',')
+	.map((origin) => origin.trim())
+	.filter(Boolean);
+
+app.use(cors(origins.length > 0 ? { origin: origins } : undefined));
 app.use(express.json());
 
 app.get('/', getRoot);
