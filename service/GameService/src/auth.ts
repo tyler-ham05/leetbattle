@@ -6,8 +6,6 @@ export interface AuthenticatedUser {
 	email: string;
 }
 
-// Verifies the JWE session token AuthService issued and returns the account
-// it belongs to. The same SECRET every service shares decrypts it.
 export async function authenticateToken(token: unknown): Promise<AuthenticatedUser> {
 	if (typeof token !== 'string' || token.length === 0) {
 		throw new Error('A login token is required.');

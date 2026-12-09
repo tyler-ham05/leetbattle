@@ -1,22 +1,3 @@
-// Dev-only helper: starts a real match through GameService's own API (so it
-// gets a real in-memory GameState, not just DB rows), so the practice
-// editor's teammate workspace tabs (US-6-T-7) can be tested without going
-// through the lobby's real matchmaking flow.
-//
-// Run from service/GameService (needs GameService + the dev Postgres up):
-//   npx ts-node scripts/dev-match.ts --email you@example.com
-//
-// Every teammate slot not given a --teammate-email is filled by a bot that
-// bans automatically and, once playing, pushes changing code every few
-// seconds, so there's something live to look at read only with no one else
-// around. To test real code sharing between two people instead, give a
-// second real account's email:
-//   npx ts-node scripts/dev-match.ts --email you@example.com --teammate-email teammate@example.com
-//
-// Log into the frontend as each printed real email (a second browser, or a
-// different one in private mode, for a teammate) and open the printed
-// /game/<id> URL. Named teammates are only added to the match's roster here —
-// they type their own code themselves, nothing is pushed on their behalf.
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
 import dotenv from 'dotenv';
@@ -32,8 +13,8 @@ const FRONTEND_URL = process.env.FRONTEND_URL ?? 'http://localhost:3000';
 
 interface Args {
 	email: string;
-	teammates: number; // total teammate slots besides the real account; a bot fills any not named below
-	teammateEmails: string[]; // real accounts to put in the first teammate slots instead of bots
+	teammates: number;
+	teammateEmails: string[];
 }
 
 const USAGE = 'Usage: ts-node scripts/dev-match.ts --email you@example.com [--teammates 0|1|2] [--teammate-email teammate@example.com ...]';
@@ -65,8 +46,6 @@ function parseArgs(): Args {
 	return { email, teammates, teammateEmails };
 }
 
-// Mints a session token the same way AuthService does, so GameService (which
-// only checks the shared SECRET, not the AuthService database) accepts it.
 async function tokenFor(id: string, email: string): Promise<string> {
 	const secret = process.env.SECRET;
 	if (!secret) throw new Error('SECRET is not set in the root .env');
@@ -88,10 +67,9 @@ interface RosterEntry {
 	displayName: string;
 	team: 'a' | 'b';
 	bot: boolean;
-	email?: string; // real players only; used to print who should log in where
+	email?: string;
 }
 
-// One problem in the pool, as GameService sends it on `game:state`.
 interface PoolProblem {
 	questionId: number;
 	bannedBy: { userId: string } | null;
@@ -101,9 +79,6 @@ interface GameStatePayload {
 	problemPool: PoolProblem[];
 }
 
-// Connects one bot and makes it play along: bans as soon as the ban phase
-// starts, then (teammates only) pushes changing code every few seconds once
-// play starts, so the real account has something live to look at read only.
 function runBot(entry: RosterEntry, gameId: string, token: string, shareCode: boolean): Socket {
 	const socket = io(GAME_URL, { autoConnect: false, auth: { token, gameId } });
 	let banned = false;
