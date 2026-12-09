@@ -22,8 +22,8 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { request } from './setup';
 import { pool } from '../src/db';
-import { prepareDatabase } from '../src/prepare-db';
-import { start } from '../src/start';
+import { prepareDatabase } from '../src/utils/prepare-db';
+import { start } from '../src/utils/start';
 
 interface Player { id: string; token: string }
 

@@ -1,5 +1,5 @@
 import app from './app';
-import { start } from './start';
+import { start } from './utils/start';
 
 const PORT = process.env.PORT ?? 4002;
 const SERVICE_NAME = 'auth-service';

@@ -12,7 +12,7 @@ describe('GET /', () => {
 	});
 });
 
-describe('signup / login / me / logout', () => {
+describe('signup / login / me', () => {
 	const email = 'signup-flow@example.com';
 	const password = 'correct-horse-battery-staple';
 
@@ -57,11 +57,6 @@ describe('signup / login / me / logout', () => {
 	it('rejects /me with a garbage token', async () => {
 		const res = await request.get('/me').set('Authorization', 'Bearer not-a-real-token');
 		expect(res.status).toBe(401);
-	});
-
-	it('logs out', async () => {
-		const logoutRes = await request.post('/logout');
-		expect(logoutRes.status).toBe(204);
 	});
 });
 

@@ -1,4 +1,4 @@
-// US-7-T-5 The demo player seed (scripts/seed-demo.ts uses src/demo.ts)
+// US-7-T-5 The demo player seed (scripts/seed-demo.ts uses scripts/demo.ts)
 //
 // Runs only against the test database (see AGENTS.md / the task prompt):
 //   AUTH_POSTGRES_DB=auth_service_test POSTGRES_PORT=5433 npx vitest run
@@ -18,7 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { request } from './setup';
 import { pool } from '../src/db';
-import { DEMO, demoMatches, seedDemo } from '../src/demo';
+import { DEMO, demoMatches, seedDemo } from '../scripts/demo';
 
 const INTERNAL_KEY = 'test-internal-api-key';
 

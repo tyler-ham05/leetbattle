@@ -8,7 +8,7 @@
 // existed gets the table; sql/data.sql, which empties users, is never run.
 import * as fs from 'fs';
 import * as path from 'path';
-import { seedDemo } from '../src/demo';
+import { seedDemo } from './demo';
 import { pool, shutdown } from '../src/db';
 
 // schema.sql without its psql-only `\c` line and comments, as one multi-statement query.
