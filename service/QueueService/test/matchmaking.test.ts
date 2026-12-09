@@ -1,4 +1,4 @@
-// US-7-T-4: the matchmaking rules on their own (src/matchmaking.ts).
+// US-7-T-4: the matchmaking rules on their own (src/utils/matchmaking.ts).
 //  - A party of a 1500 and a 100 should have an MMR of 1150 (average + half the gap to the highest)
 //  - A party of one should have its player's rating as its MMR
 //  - A party whose members have the same rating should have that rating as its MMR
@@ -14,7 +14,7 @@
 //  - Platinum III and Diamond should be 1 tier apart
 //  - A league QueueService doesn't know should count as Bronze
 import { describe, expect, it } from 'vitest';
-import { partyMmr, ratingWindow, tierGap } from '../src/matchmaking';
+import { partyMmr, ratingWindow, tierGap } from '../src/utils/matchmaking';
 
 describe('a party\'s MMR', () => {
 	it('is the average plus half the gap to the highest member', () => {

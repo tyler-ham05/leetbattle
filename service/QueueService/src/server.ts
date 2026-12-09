@@ -2,11 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import type { Socket } from 'socket.io';
-import { authenticateToken } from './auth';
-import { MAX_TIER_GAP, RATING_WINDOWS, partyMmr, ratingWindow, tierGap } from './matchmaking';
-import type { WindowStep } from './matchmaking';
-
-export type QueueMode = '1v1' | '2v2' | '3v3';
+import { getHealth } from './controller';
+import { authenticateToken } from './utils/auth';
+import { MAX_TIER_GAP, RATING_WINDOWS, partyMmr, ratingWindow, tierGap } from './utils/matchmaking';
+import type { Party, QueueEntry, QueueMode, QueuedPlayer, Rated, ServiceOptions } from './types';
 
 // Players per team in each queue.
 const TEAM_SIZE: Record<QueueMode, number> = { '1v1': 1, '2v2': 2, '3v3': 3 };
@@ -26,42 +25,6 @@ const RATING_TIMEOUT_MS = 5_000;
 // the waiting players' rating windows widen enough (US-7-T-4).
 const RECHECK_MS = 1_000;
 
-interface QueuedPlayer {
-	userId: string;
-	displayName: string;
-}
-
-// One place in a queue: a solo player or a whole party, matched together.
-interface QueueEntry {
-	members: QueuedPlayer[];
-	// Who pressed join; the rest of a party can't queue it elsewhere meanwhile.
-	queuedBy: string;
-	// When it joined (ms): its rating window widens from here (US-7-T-4).
-	joinedAt: number;
-}
-
-// A player's rating and league, from AuthService (US-7-T-4).
-interface Rated {
-	rating: number;
-	league: string;
-}
-
-interface Party {
-	partyId: string;
-	members: QueuedPlayer[];
-}
-
-interface ServiceOptions {
-	origins?: string[];
-	gameServiceUrl?: string;
-	partyHoldMs?: number;
-	// US-7-T-4: where ratings come from, the window steps and how often waiting
-	// queues are looked at again (tests shorten the steps and the interval).
-	authServiceUrl?: string;
-	ratingWindows?: WindowStep[];
-	recheckMs?: number;
-}
-
 const isQueueMode = (value: unknown): value is QueueMode => typeof value === 'string' && value in TEAM_SIZE;
 
 export function createQueueService(options: ServiceOptions = {}) {
@@ -76,8 +39,7 @@ export function createQueueService(options: ServiceOptions = {}) {
 
 	const httpServer = createServer((request, response) => {
 		if (request.url === '/health') {
-			response.writeHead(200, { 'Content-Type': 'application/json' });
-			response.end(JSON.stringify({ service: 'queue-service', status: 'ok' }));
+			getHealth(request, response);
 			return;
 		}
 		response.writeHead(404);
