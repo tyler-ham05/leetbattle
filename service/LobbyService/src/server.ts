@@ -3,12 +3,9 @@ import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import type { Namespace, Socket } from 'socket.io';
 import { createApp } from './app';
-import type { ListedLobby, LobbyVisibility } from './service';
-import { authenticateToken } from './auth';
-import type { AuthenticatedUser } from './auth';
+import { authenticateToken } from './utils/auth';
 import { LobbyError, LobbyState } from './lobby-state';
-import type { LobbyPlayer, LobbyStore } from './lobby-state';
-import type { TeamId } from './lobby-state';
+import type { AuthenticatedUser, LobbyPlayer, LobbyStore, LobbyVisibility, TeamId } from './types';
 
 const DEFAULT_MATCH_COUNTDOWN_MS = 5_000;
 const GAME_SERVICE_URL = process.env.GAME_SERVICE_URL ?? 'http://localhost:4004';
@@ -194,30 +191,7 @@ export function createLobbyService(options: ServerOptions = {}) {
 
 	const lobbyExists = (code: string) => lobbies.has(code);
 
-	// Lobbies page: the public lobbies someone could walk into: not counting
-	// down or playing, and with someone there. Ones with a free seat come
-	// first, then full ones; newest first within each.
-	const openLobbies = (): ListedLobby[] => [...lobbies.values()]
-		.filter((room) => room.isPublic && !room.matchStarted && room.countdownStartedAt === null && room.matchEndsAt === null)
-		.map((room) => ({ room, state: room.lobby.snapshot() }))
-		.filter(({ state }) => state.players.some((player) => player.connected))
-		.map(({ room, state }) => ({
-			listing: {
-				code: room.code,
-				host: state.players.find((player) => player.userId === state.hostId)?.displayName ?? '',
-				teamSize: state.teamSize,
-				playerCount: state.playerCount,
-				seats: state.teamSize * 2,
-				// Custom Match tiles: each team's seats (no team yet counts in neither).
-				teamA: state.players.filter((player) => player.team === 'a').length,
-				teamB: state.players.filter((player) => player.team === 'b').length,
-			},
-			order: room.hostedOrder,
-		}))
-		.sort((one, two) => Number(one.listing.playerCount >= one.listing.seats) - Number(two.listing.playerCount >= two.listing.seats) || two.order - one.order)
-		.map(({ listing }) => listing);
-
-	const httpServer = createServer(createApp(origins, { roomOf, createRoom, lobbyExists, openLobbies }));
+	const httpServer = createServer(createApp(origins, { roomOf, createRoom, lobbyExists }));
 	const io = new Server(httpServer, { cors: { origin: origins, methods: ['GET', 'POST'] } });
 	const lobbyNamespaces = io.of(LOBBY_NAMESPACE);
 

@@ -6,7 +6,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import type { Socket } from 'socket.io-client';
-import type { LobbySnapshot } from '../src/lobby-state';
+import type { LobbySnapshot } from '../src/types';
 import { pool } from '../src/db';
 import { PostgresLobbyStore } from '../src/postgres-lobby-store';
 import {
@@ -197,6 +197,43 @@ describe('US-9-T-1 a browser can host from the frontend\'s origin', () => {
 			headers: { Origin: 'http://localhost:3000', Authorization: `Bearer ${await tokenFor('cors-host')}` },
 		});
 		expect(response.headers.get('access-control-allow-origin')).toBe('http://localhost:3000');
+	});
+});
+
+describe('US-9-T-2 POST /lobby accepts a visibility', () => {
+	// POST /lobby as `userId` with `body`.
+	async function postWithVisibility(userId: string, body: unknown): Promise<Response> {
+		return fetch(`${baseUrl}/lobby`, {
+			method: 'POST',
+			headers: { Authorization: `Bearer ${await tokenFor(userId)}`, 'Content-Type': 'application/json' },
+			body: JSON.stringify(body),
+		});
+	}
+
+	it('refuses any other visibility with 400 "bad-visibility"', async () => {
+		const response = await postWithVisibility('odd-host', { visibility: 'secret' });
+		expect([response.status, (await response.json() as { error: string }).error]).toEqual([400, 'bad-visibility']);
+	});
+
+	it('creates no lobby for a refused visibility, so the player can still host', async () => {
+		await postWithVisibility('retry-host', { visibility: 'secret' });
+		expect((await postWithVisibility('retry-host', { visibility: 'public' })).status).toBe(201);
+	});
+
+	it('still lets a code-only lobby be joined by its code', async () => {
+		const response = await postWithVisibility('private-host', { visibility: 'code' });
+		const { code } = await response.json() as { code: string };
+		await connectTo(code, 'private-host');
+		expect((await fetch(`${baseUrl}/lobby/join/${code}`)).status).toBe(200);
+	});
+
+	// Sending JSON makes the browser ask first; Node's fetch skips that, so it's checked here.
+	it('allows the Content-Type header in the preflight for POST /lobby', async () => {
+		const response = await fetch(`${baseUrl}/lobby`, {
+			method: 'OPTIONS',
+			headers: { Origin: 'http://localhost:3000', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization,content-type' },
+		});
+		expect(response.headers.get('access-control-allow-headers')?.toLowerCase()).toContain('content-type');
 	});
 });
 

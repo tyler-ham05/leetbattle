@@ -1,36 +1,4 @@
-export type TeamId = 'a' | 'b';
-
-export interface LobbyPlayer {
-	userId: string;
-	displayName: string;
-	team: TeamId | null;
-	connected: boolean;
-	ready: boolean;
-}
-
-export interface LobbySnapshot {
-	players: LobbyPlayer[];
-	playerCount: number;
-	readyCount: number;
-	canReady: boolean;
-	readyToStart: boolean;
-	teamSize: number;
-	hostId: string | null;
-}
-
-export interface LobbyReadiness {
-	lobbyId: string;
-	players: LobbyPlayer[];
-}
-
-export interface LobbyStore {
-	loadMembers(): Promise<Pick<LobbyPlayer, 'userId' | 'displayName' | 'team'>[]>;
-	addMember(_lobbyCode: string, _userId: string, _displayName: string): Promise<void>;
-	removeMember(_userId: string): Promise<void>;
-	setName(_userId: string, _displayName: string): Promise<void>;
-	setTeam(_lobbyCode: string, _userId: string, _team: TeamId): Promise<void>;
-	clearTeam(_userId: string): Promise<void>;
-}
+import type { LobbyPlayer, LobbySnapshot, LobbyStore, TeamId } from './types';
 
 export class LobbyError extends Error {
 	readonly code: string;
