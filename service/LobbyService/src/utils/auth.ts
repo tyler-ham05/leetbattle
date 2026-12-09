@@ -1,10 +1,6 @@
 import { jwtDecrypt } from 'jose';
 import type { JWTPayload } from 'jose';
-
-export interface AuthenticatedUser {
-	id: string;
-	email: string;
-}
+import type { AuthenticatedUser } from '../types';
 
 export async function authenticateToken(token: unknown): Promise<AuthenticatedUser> {
 	if (typeof token !== 'string' || token.length === 0) {

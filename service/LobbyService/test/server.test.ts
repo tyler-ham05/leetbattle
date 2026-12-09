@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import type { Socket } from 'socket.io-client';
-import type { LobbySnapshot } from '../src/lobby-state';
+import type { LobbySnapshot } from '../src/types';
 
 import {
 	GAME_SERVICE_URL,

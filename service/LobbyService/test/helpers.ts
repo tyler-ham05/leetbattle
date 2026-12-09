@@ -4,7 +4,7 @@ import { EncryptJWT } from 'jose';
 import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
 import { createLobbyService } from '../src/server';
-import type { LobbySnapshot } from '../src/lobby-state';
+import type { LobbySnapshot } from '../src/types';
 
 export const SECRET = 'local-test-secret-'.padEnd(64, 'x');
 export const GAME_SERVICE_URL = 'http://localhost:4004';

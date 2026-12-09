@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { LobbyError } from './lobby-state';
-import type { LobbyStore, TeamId } from './lobby-state';
+import type { LobbyStore, TeamId } from './types';
 
 const LOBBY_CAPACITY = 6;
 const TEAM_CAPACITY = 3;
