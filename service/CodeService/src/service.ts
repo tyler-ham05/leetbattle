@@ -1,143 +1,228 @@
-import { NextFunction, Request, Response } from 'express';
-import { pool } from './db';
-import {
-	extractImports,
-	parseCheckCases,
-	questionIdParamsSchema,
-	runBodySchema,
-	runCases,
-	submitBodySchema,
-	unescapeNewlines,
-	verdictForResult,
-	verdictForResults,
-} from './utils/coderunner';
+import { spawn } from 'child_process';
+import { randomUUID } from 'crypto';
+import { mkdtemp, rm, writeFile } from 'fs/promises';
+import * as os from 'os';
+import * as path from 'path';
+import { CaseErrorType, CaseInput, CaseResult, PythonRunResult, RunCasesOptions, Verdict } from './types';
 
-class HttpError extends Error {
-	status: number;
+const PYTHON_TIMEOUT_MS = 5000;
+export const OUTPUT_LIMIT_BYTES = 64 * 1024;
+const MAX_RESULT_BYTES = 1_000_000;
 
-	constructor(status: number, message: string) {
-		super(message);
-		this.status = status;
+export function verdictForResult(result: CaseResult): Verdict {
+	if (result.passed) return 'Accepted';
+	if (result.errorType === 'timeout') return 'Time Limit Exceeded';
+	if (result.errorType === 'output_limit') return 'Output Limit Exceeded';
+	if (result.errorType === 'runtime_error') return 'Runtime Error';
+	return 'Wrong Answer';
+}
+
+export function verdictForResults(results: CaseResult[]): Verdict {
+	const firstFailure = results.find((r) => !r.passed);
+	return firstFailure ? verdictForResult(firstFailure) : 'Accepted';
+}
+
+// DB text columns store literal "\n" (two chars) rather than real newlines,
+export function unescapeNewlines(value: string): string {
+	return value.replace(/\\n/g, '\n');
+}
+
+export function extractImports(prompt: string): string {
+	return prompt
+		.split('\n')
+		.filter((line) => {
+			const trimmed = line.trim();
+			return trimmed.startsWith('import ') || trimmed.startsWith('from ');
+		})
+		.join('\n');
+}
+
+export function importsForPrompt(prompt: string | null | undefined): string {
+	return extractImports(unescapeNewlines(prompt ?? ''));
+}
+
+// `test` columns are HumanEval/LeetCodeDataset-style `check(candidate)` bodies,
+// i.e. a sequence of `assert candidate(<args>) == <expected>` lines.
+export function parseCheckCases(test: string): CaseInput[] {
+	const cases: CaseInput[] = [];
+	const lineRe = /^assert\s+candidate\((.*)\)\s*==\s*(.+)$/;
+	for (const rawLine of test.split('\n')) {
+		const match = rawLine.trim().match(lineRe);
+		if (match) {
+			cases.push({ input: match[1], expected: match[2] });
+		}
 	}
+	return cases;
 }
 
-export function getRoot(_req: Request, res: Response) {
-	res.json({
-		service: 'code-service',
-		message: 'Hello from code-service',
-	});
+// The harness hands its result back on file descriptor 3, not stdout, so
+// whatever the player prints (stdout) or raises (stderr) is theirs alone and
+// can never be mistaken for the result.
+//
+// The player's code is compiled as "solution.py" (and registered with
+// linecache so tracebacks can quote it), and a traceback only shows frames
+// from that file: line numbers match the player's own code, and neither the
+// server's temp path nor the harness's lines appear (US-8-T-3).
+export function buildCaseHarness(imports: string, userCode: string, entryPoint: string, testCase: CaseInput): string {
+	return [
+		imports,
+		'import json',
+		'import linecache as _linecache',
+		'import os as _os',
+		'import traceback as _traceback',
+		'',
+		`_player_code = ${JSON.stringify(userCode)}`,
+		'_linecache.cache["solution.py"] = (len(_player_code), None, _player_code.splitlines(True), "solution.py")',
+		'',
+		'def _print_player_traceback(e):',
+		'    tb = e.__traceback__',
+		'    while tb is not None and tb.tb_frame.f_code.co_filename != "solution.py":',
+		'        tb = tb.tb_next',
+		'    _traceback.print_exception(type(e), e, tb)',
+		'',
+		'def _parse_literal(value):',
+		'    try:',
+		'        return eval(value, {"__builtins__": {}})',
+		'    except Exception:',
+		'        pass',
+		'    try:',
+		'        return json.loads(value)',
+		'    except Exception:',
+		'        return value',
+		'',
+		`_entry_point_call = ${JSON.stringify(entryPoint)}`,
+		`_case = ${JSON.stringify(testCase)}`,
+		'try:',
+		'    exec(compile(_player_code, "solution.py", "exec"), globals())',
+		'    _actual = eval(f"{_entry_point_call}({_case[\'input\']})")',
+		'    _expected = _parse_literal(_case["expected"])',
+		'    _result = {',
+		'        "input": _case["input"],',
+		'        "expected": _case["expected"],',
+		'        "actual": repr(_actual),',
+		'        "passed": _actual == _expected,',
+		'        "error": None,',
+		'    }',
+		'except Exception as e:',
+		'    _print_player_traceback(e)',
+		'    _result = {',
+		'        "input": _case["input"],',
+		'        "expected": _case["expected"],',
+		'        "actual": None,',
+		'        "passed": False,',
+		'        "error": f"{type(e).__name__}: {e}",',
+		'    }',
+		'with _os.fdopen(3, "w") as _result_pipe:',
+		'    _result_pipe.write(json.dumps(_result))',
+		'',
+	].join('\n');
 }
 
-export async function getProblem(req: Request, res: Response, next: NextFunction) {
-	const { questionId } = req.params;
+export async function runPython(script: string, timeoutMs = PYTHON_TIMEOUT_MS): Promise<PythonRunResult> {
+	const dir = await mkdtemp(path.join(os.tmpdir(), 'coderunner-'));
+	const file = path.join(dir, `${randomUUID()}.py`);
 	try {
-		const result = await pool.query(
-			'SELECT * FROM problems WHERE question_id = $1',
-			[questionId],
-		);
+		await writeFile(file, script, 'utf8');
+		return await new Promise<PythonRunResult>((resolve) => {
+			// stdin, stdout, stderr, and a fourth pipe (fd 3) for the harness's result.
+			const proc = spawn('python3', ['-I', file], { stdio: ['ignore', 'pipe', 'pipe', 'pipe'] });
+			const stdout: Buffer[] = [];
+			const stderr: Buffer[] = [];
+			const result: Buffer[] = [];
+			let outputBytes = 0;
+			let resultBytes = 0;
+			let timedOut = false;
+			let outputExceeded = false;
 
-		if (result.rows.length === 0) {
-			return next(new HttpError(404, 'problem not found'));
-		}
-		res.json(result.rows[0]);
-	} catch (err) {
-		next(err);
-	}
-}
+			const timer = setTimeout(() => {
+				timedOut = true;
+				proc.kill('SIGKILL');
+			}, timeoutMs);
 
-export async function getRandomProblem(req: Request, res: Response, next: NextFunction) {
-	const { difficulty = 'Easy', quantity = 3 } = req.query;
-	console.log(quantity);
-	try {
-		const result = await pool.query(
-			'SELECT * FROM problems WHERE difficulty = $1 ORDER BY RANDOM() LIMIT $2',
-			[difficulty, quantity],
-		);
+			// stdout and stderr share one budget. The first OUTPUT_LIMIT_BYTES are
+			// kept; going past it stops the case.
+			const capture = (into: Buffer[]) => (chunk: Buffer) => {
+				if (outputExceeded) return;
+				const room = OUTPUT_LIMIT_BYTES - outputBytes;
+				if (chunk.length > room) {
+					into.push(chunk.subarray(0, room));
+					outputBytes = OUTPUT_LIMIT_BYTES;
+					outputExceeded = true;
+					proc.kill('SIGKILL');
+					return;
+				}
+				into.push(chunk);
+				outputBytes += chunk.length;
+			};
+			proc.stdout?.on('data', capture(stdout));
+			proc.stderr?.on('data', capture(stderr));
+			(proc.stdio[3] as NodeJS.ReadableStream | null)?.on('data', (chunk: Buffer) => {
+				if (resultBytes < MAX_RESULT_BYTES) result.push(chunk);
+				resultBytes += chunk.length;
+			});
 
-		if (result.rows.length === 0) {
-			return next(new HttpError(404, 'problem not found'));
-		}
-		res.json(result.rows);
-	} catch (err) {
-		next(err);
-	}
-}
-
-export async function runProblem(req: Request, res: Response, next: NextFunction) {
-	try {
-		const body = runBodySchema.safeParse(req.body);
-		if (!body.success) {
-			return next(new HttpError(400, 'code, cases, and questionId are required'));
-		}
-		const { code, cases, questionId } = body.data;
-
-		const result = await pool.query(
-			'SELECT entry_point, prompt FROM problems WHERE question_id = $1',
-			[questionId],
-		);
-		if (result.rows.length === 0) {
-			return next(new HttpError(404, 'problem not found'));
-		}
-		const { entry_point: entryPoint, prompt } = result.rows[0];
-		const imports = extractImports(unescapeNewlines(prompt ?? ''));
-
-		const results = await runCases(imports, code, entryPoint, cases, { runAll: true });
-		res.json(
-			results.map((r) => ({
-				verdict: verdictForResult(r),
-				expected: r.expected,
-				response: r.error ?? r.actual,
-				stdout: r.stdout,
-				stderr: r.stderr,
-			})),
-		);
-	} catch (err) {
-		next(err);
-	}
-}
-
-export async function submitProblem(req: Request, res: Response, next: NextFunction) {
-	try {
-		const body = submitBodySchema.safeParse(req.body);
-		if (!body.success) {
-			return next(new HttpError(400, 'code is required'));
-		}
-		const { code } = body.data;
-
-		const params = questionIdParamsSchema.safeParse(req.params);
-		if (!params.success) {
-			return next(new HttpError(404, 'problem not found'));
-		}
-		const { questionId } = params.data;
-
-		const result = await pool.query(
-			'SELECT * FROM problems WHERE question_id = $1',
-			[questionId],
-		);
-		if (result.rows.length === 0) {
-			return next(new HttpError(404, 'problem not found'));
-		}
-		const problem = result.rows[0];
-		const imports = extractImports(unescapeNewlines(problem.prompt ?? ''));
-		const cases = parseCheckCases(unescapeNewlines(problem.test ?? ''));
-
-		const results = await runCases(imports, code, problem.entry_point, cases);
-		const passed = results.filter((r) => r.passed).length;
-		const firstFailure = results.find((r) => !r.passed);
-		const verdict = verdictForResults(results);
-
-		res.json({
-			verdict,
-			passed,
-			total: cases.length,
-			case: firstFailure ? firstFailure.input : null,
-			expected: firstFailure ? firstFailure.expected : null,
-			response: firstFailure ? (firstFailure.error ?? firstFailure.actual) : null,
-			// US-8-T-3: every case that ran (Submit stops at the first failure),
-			// with what the player's code printed on it.
-			cases: results.map((r) => ({ verdict: verdictForResult(r), stdout: r.stdout, stderr: r.stderr })),
+			const finish = (exitCode: number | null, extraStderr = '') => {
+				clearTimeout(timer);
+				resolve({
+					stdout: Buffer.concat(stdout).toString(),
+					stderr: Buffer.concat(stderr).toString() + extraStderr,
+					result: Buffer.concat(result).toString(),
+					exitCode,
+					timedOut,
+					outputExceeded,
+				});
+			};
+			proc.on('close', (exitCode) => finish(exitCode));
+			proc.on('error', (err) => finish(null, String(err)));
 		});
-	} catch (err) {
-		next(err);
+	} finally {
+		await rm(dir, { recursive: true, force: true });
 	}
+}
+
+export async function runCase(
+	imports: string,
+	userCode: string,
+	entryPoint: string,
+	testCase: CaseInput,
+	timeoutMs = PYTHON_TIMEOUT_MS,
+): Promise<CaseResult> {
+	const script = buildCaseHarness(imports, userCode, entryPoint, testCase);
+	const { stdout, stderr, result, exitCode, timedOut, outputExceeded } = await runPython(script, timeoutMs);
+	const failed = (error: string, errorType: CaseErrorType): CaseResult =>
+		({ ...testCase, actual: null, passed: false, error, errorType, stdout, stderr });
+
+	if (outputExceeded) return failed('output limit exceeded', 'output_limit');
+	if (timedOut) return failed('time limit exceeded', 'timeout');
+	// No result means Python never reached the end of the harness, e.g. the
+	// player's code didn't compile; its error is in stderr.
+	if (exitCode !== 0 || !result.trim()) {
+		return failed(stderr.trim() || `python exited with code ${exitCode}`, 'runtime_error');
+	}
+	try {
+		const parsed = JSON.parse(result) as Omit<CaseResult, 'errorType' | 'stdout' | 'stderr'>;
+		return { ...parsed, errorType: parsed.error ? 'runtime_error' : null, stdout, stderr };
+	} catch {
+		return failed('failed to parse interpreter output', 'runtime_error');
+	}
+}
+
+// Runs cases one Python process at a time, in order. By default stops as soon
+// as one doesn't pass (wrong answer, exception, or timeout) so later cases
+// never run; pass `runAll: true` to run every case regardless.
+export async function runCases(
+	imports: string,
+	userCode: string,
+	entryPoint: string,
+	cases: CaseInput[],
+	options: RunCasesOptions = {},
+): Promise<CaseResult[]> {
+	const { runAll = false, timeoutMs = PYTHON_TIMEOUT_MS } = options;
+	const results: CaseResult[] = [];
+	for (const testCase of cases) {
+		const result = await runCase(imports, userCode, entryPoint, testCase, timeoutMs);
+		results.push(result);
+		if (!result.passed && !runAll) break;
+	}
+	return results;
 }
