@@ -55,14 +55,6 @@ export function parseCheckCases(test: string): CaseInput[] {
 	return cases;
 }
 
-// The harness hands its result back on file descriptor 3, not stdout, so
-// whatever the player prints (stdout) or raises (stderr) is theirs alone and
-// can never be mistaken for the result.
-//
-// The player's code is compiled as "solution.py" (and registered with
-// linecache so tracebacks can quote it), and a traceback only shows frames
-// from that file: line numbers match the player's own code, and neither the
-// server's temp path nor the harness's lines appear (US-8-T-3).
 export function buildCaseHarness(imports: string, userCode: string, entryPoint: string, testCase: CaseInput): string {
 	return [
 		imports,
@@ -139,8 +131,7 @@ export async function runPython(script: string, timeoutMs = PYTHON_TIMEOUT_MS): 
 				proc.kill('SIGKILL');
 			}, timeoutMs);
 
-			// stdout and stderr share one budget. The first OUTPUT_LIMIT_BYTES are
-			// kept; going past it stops the case.
+			
 			const capture = (into: Buffer[]) => (chunk: Buffer) => {
 				if (outputExceeded) return;
 				const room = OUTPUT_LIMIT_BYTES - outputBytes;
@@ -207,9 +198,7 @@ export async function runCase(
 	}
 }
 
-// Runs cases one Python process at a time, in order. By default stops as soon
-// as one doesn't pass (wrong answer, exception, or timeout) so later cases
-// never run; pass `runAll: true` to run every case regardless.
+// Runs cases one Python process at a time, in order 
 export async function runCases(
 	imports: string,
 	userCode: string,

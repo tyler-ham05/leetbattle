@@ -5,7 +5,7 @@ import type { Namespace, Socket } from 'socket.io';
 import { createApp } from './app';
 import { authenticateToken } from './utils/auth';
 import { LobbyError, LobbyState } from './lobby-state';
-import type { AuthenticatedUser, LobbyPlayer, LobbyStore, LobbyVisibility, TeamId } from './types';
+import type { AuthenticatedUser, LobbyPlayer, LobbyStore, TeamId } from './types';
 
 const DEFAULT_MATCH_COUNTDOWN_MS = 5_000;
 const GAME_SERVICE_URL = process.env.GAME_SERVICE_URL ?? 'http://localhost:4004';
@@ -57,10 +57,6 @@ interface LobbyRoom {
 	// and refuses players as match-started until it closes.
 	matchEndsAt: number | null;
 	closeTimer?: ReturnType<typeof setTimeout>;
-	// Lobbies page: whether it shows in GET /lobbies, and the order it was
-	// hosted in (newest first there).
-	isPublic: boolean;
-	hostedOrder: number;
 }
 
 export function createLobbyService(options: ServerOptions = {}) {
@@ -175,13 +171,11 @@ export function createLobbyService(options: ServerOptions = {}) {
 	// Draws a code and claims it in the same step, so two concurrent hosts
 	// can't both be handed the same one; a taken code writes nothing, so the
 	// loop draws again. Gives up once maxCodeAttempts is reached.
-	let hostedCount = 0;
-	const createRoom = (visibility: LobbyVisibility = 'code'): LobbyRoom | undefined => {
+	const createRoom = (): LobbyRoom | undefined => {
 		for (let attempt = 0; attempt < maxCodeAttempts; attempt += 1) {
 			const code = drawCode();
 			if (lobbies.has(code)) continue;
-			hostedCount += 1;
-			const created: LobbyRoom = { code, lobby: undefined as unknown as LobbyState, countdownStartedAt: null, matchStarted: false, matchEndsAt: null, isPublic: visibility === 'public', hostedOrder: hostedCount };
+			const created: LobbyRoom = { code, lobby: undefined as unknown as LobbyState, countdownStartedAt: null, matchStarted: false, matchEndsAt: null };
 			created.lobby = new LobbyState(options.disconnectGraceMs, () => onLobbyChange(created), options.store, code);
 			lobbies.set(code, created);
 			return created;

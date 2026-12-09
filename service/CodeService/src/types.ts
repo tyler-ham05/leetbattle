@@ -10,7 +10,6 @@ export interface CaseResult extends CaseInput {
 	passed: boolean;
 	error: string | null;
 	errorType: CaseErrorType;
-	// What the player's code wrote while this case ran (US-8-T-3).
 	stdout: string;
 	stderr: string;
 }
@@ -20,7 +19,6 @@ export type Verdict = 'Accepted' | 'Wrong Answer' | 'Runtime Error' | 'Time Limi
 export interface PythonRunResult {
 	stdout: string;
 	stderr: string;
-	// What the harness wrote on file descriptor 3 (its JSON result).
 	result: string;
 	exitCode: number | null;
 	timedOut: boolean;

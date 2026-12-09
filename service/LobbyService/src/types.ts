@@ -18,11 +18,6 @@ export interface LobbySnapshot {
 	hostId: string | null;
 }
 
-export interface LobbyReadiness {
-	lobbyId: string;
-	players: LobbyPlayer[];
-}
-
 export interface LobbyStore {
 	loadMembers(): Promise<Pick<LobbyPlayer, 'userId' | 'displayName' | 'team'>[]>;
 	addMember(_lobbyCode: string, _userId: string, _displayName: string): Promise<void>;
