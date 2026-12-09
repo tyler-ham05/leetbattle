@@ -4,7 +4,7 @@
 
 ---
 
-## Start Match
+## US-1: Start Match
 
 > As a player in a lobby, I want to be able to mark myself as ready so everyone knows I am ready to start.
 
@@ -50,7 +50,7 @@ Show each player's ready status next to their name in the team columns.
 
 ---
 
-## Collaboration
+## US-2: Collaboration
 
 > As a player, I want to view my teammates' current code so I can understand what they have programmed as a solution, and offer help.
 
@@ -79,7 +79,7 @@ Show each player's ready status next to their name in the team columns.
 
 ---
 
-## Communication
+## US-3: Communication
 
 > As a player, I want to post and read team comments so that we can discuss solutions during the match.
 
@@ -123,7 +123,7 @@ Show each player's ready status next to their name in the team columns.
 
 ---
 
-## Team Score
+## US-4: Team Score
 
 > As a player, I want to see the score updated during the match so I can track how we are doing.
 
@@ -162,7 +162,7 @@ Show each player's ready status next to their name in the team columns.
 
 ---
 
-## UI/UX
+## US-5: UI/UX
 
 > As a player, I want every page to look consistent, load smoothly and be easy to get around so that the app feels like one game and I never get stuck on a page.
 
@@ -228,7 +228,7 @@ Show each player's ready status next to their name in the team columns.
 
 ---
 
-## In-Game
+## US-6: In-Game
 
 > As a player, I want to go from the lobby into a timed coding match where I can ban questions, write and run code, and see the score, so I can compete and pick up where I left off if I disconnect.
 

@@ -4,7 +4,7 @@
 
 ---
 
-## More Fleshed-Out Matchmaking
+## US-7: More Fleshed-Out Matchmaking
 
 > As a player, I want skill-based matchmaking because I don't want to play against noobs when I want to play real matches.
 
@@ -74,7 +74,7 @@
 
 ---
 
-## Cohesive Gameplay
+## US-8: Cohesive Gameplay
 
 > As a player, I want the gameplay experience to be cohesive and fair, with a good balance between RNG and player skill.
 
@@ -129,7 +129,7 @@
 
 ---
 
-## Multiple Lobbies
+## US-9: Multiple Lobbies
 
 > As a player, I want multiplayer lobbies like Among Us that can be joined with a code, to make playing games with friends easier.
 
@@ -177,7 +177,7 @@
 
 ---
 
-## Polished Match Experience
+## US-10: Polished Match Experience
 
 > As a player, I want the lobby, match and result screens to be clear, responsive and satisfying, so that every game feels smooth from joining to the final score.
 

@@ -18,7 +18,7 @@
 - Submitting code is scored on the share of test cases passed, and the team's score updates.
 - A player who refreshes or disconnects can get back into the match through the Rejoin Match button.
 
-### US-5 (Sprint 3): Communication
+### US-3 (Sprint 3): Communication
 
 > As a player, I want to post and read team comments so that we can discuss solutions during the match.
 
