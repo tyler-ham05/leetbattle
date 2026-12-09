@@ -1,6 +1,6 @@
 import cors from 'cors';
 import express from 'express';
-import { createGame, getGame, getRoot } from './service';
+import { createGame, getGame, getRoot } from './controller';
 import type { NextFunction, ErrorRequestHandler } from 'express';
 
 const app = express();

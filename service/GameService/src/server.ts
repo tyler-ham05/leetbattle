@@ -1,11 +1,10 @@
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import type { Express } from 'express';
-import { authenticateToken } from './auth';
-import type { AuthenticatedUser } from './auth';
+import { authenticateToken } from './utils/auth';
 import { pool } from './db';
 import { findGame, forgetGame, GAME_DURATION_MS, gradeSubmission, MATCH_FORMAT, onGameCreated, serializeGame, teamRoster, teamSizeOf, TEAMS } from './service';
-import type { GamePlayerState, GameState, Grading, TeamChatMessage, TeamId, Workspace } from './service';
+import type { AuthenticatedUser, GamePlayerState, GameState, Grading, TeamChatMessage, TeamId, Workspace } from './types';
 
 const DEFAULT_RECONNECT_GRACE_MS = 30_000;
 const DEFAULT_SUBMIT_COOLDOWN_MS = 5_000;
